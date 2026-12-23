@@ -8,7 +8,10 @@
 사용자의 제약 조건을 기반으로,
 최적의 대학 시간표 조합을 추천하는 웹 서비스입니다.
 
-<img src="docs/demo/desktop.gif" width="1000" alt="데스크톱 데모: 웹공학트랙 2학년 조건으로 시간표를 추천받아 적용하는 과정" />
+<p>
+  <img src="docs/demo/desktop.gif" width="76%" alt="데스크톱 데모: 웹공학트랙 2학년 조건으로 시간표를 추천받아 적용하는 과정" />
+  <img src="docs/demo/mobile.gif" width="22%" alt="모바일 데모: 강의를 담고 시간표를 추천받아 적용하는 과정" />
+</p>
 
 ## 🛠 Tech Stack
  ### Front-End
@@ -38,12 +41,6 @@
 - Docker
 
 - AWS EC2
-
-## 모바일 환경
-
-<img src="docs/demo/mobile.gif" width="300" alt="모바일 데모: 강의를 담고 시간표를 추천받아 적용하는 과정" />
-
-
 
 ## 📘 Related Posts
 
