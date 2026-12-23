@@ -8,8 +8,7 @@
 사용자의 제약 조건을 기반으로,
 최적의 대학 시간표 조합을 추천하는 웹 서비스입니다.
 
-<img width="1594" height="766" alt="image" src="https://github.com/user-attachments/assets/52b62b94-ba93-4768-8082-f32f840afeb3" />
-<img width="1600" height="730" alt="image" src="https://github.com/user-attachments/assets/012bd2b3-1f8c-491a-bb39-6d0114932236" />
+<img src="docs/demo/desktop.gif" width="1000" alt="데스크톱 데모: 웹공학트랙 2학년 조건으로 시간표를 추천받아 적용하는 과정" />
 
 ## 🛠 Tech Stack
  ### Front-End
@@ -42,8 +41,7 @@
 
 ## 모바일 환경
 
-<img width="297" height="524" alt="image" src="https://github.com/user-attachments/assets/889832fa-4d6c-42c5-bdf1-9aa6f30567e4" />
-<img width="293" height="533" alt="image" src="https://github.com/user-attachments/assets/fd730cf3-8695-4035-ad93-ea60ae38d5ed" />
+<img src="docs/demo/mobile.gif" width="300" alt="모바일 데모: 강의를 담고 시간표를 추천받아 적용하는 과정" />
 
 
 
