@@ -1,0 +1,195 @@
+{
+  "meta": {
+    "source": "한성대학교 홈페이지 교육정보 메뉴, 2026 유연학사제 및 트랙가이드북, 종합정보시스템 교육과정 이수 현황 화면",
+    "note": "학교 자료에서 확인한 값만 넣었다. assumed가 붙은 값은 확인하지 못해 가정한 것이다."
+  },
+  "common": {
+    "total_credits": 130,
+    "points": 800,
+    "points_per_term_cap": 200,
+    "min_gpa": 2.0,
+    "max_credits_per_term": 18,
+    "honor_extra": {
+      "credits": 3,
+      "min_gpa": 4.0,
+      "min_credits": 15,
+      "source": "2026 트랙가이드북 수강신청 Q&A(직전학기 성적 4.0 이상이고 F학점이 없으면 최대 수강신청학점에 3학점 추가), 홈페이지 학점이월제 안내(직전학기 15학점 이상 수강신청하여 성적 4.0 이상인 자로 F학점이 없는 자)"
+    }
+  },
+  "program_types": {
+    "conv1": {
+      "label": "융합전공Ⅰ",
+      "summary": "트랙 2개 · 39 + 39학점",
+      "parts": [
+        {
+          "slot": 1,
+          "role": "제1트랙",
+          "basic": 3,
+          "required": 15,
+          "subtotal": 39
+        },
+        {
+          "slot": 2,
+          "role": "제2트랙",
+          "basic": 3,
+          "required": 15,
+          "subtotal": 39
+        }
+      ],
+      "short": "39 + 39"
+    },
+    "conv2": {
+      "label": "융합전공Ⅱ",
+      "summary": "1트랙 57학점 + 부전공 21학점",
+      "parts": [
+        {
+          "slot": 1,
+          "role": "주전공",
+          "basic": 3,
+          "required": 15,
+          "subtotal": 57
+        },
+        {
+          "slot": 2,
+          "role": "부전공",
+          "basic": 3,
+          "required": 12,
+          "subtotal": 21
+        }
+      ],
+      "short": "57 + 21"
+    },
+    "intensive": {
+      "label": "심화전공",
+      "summary": "전공 1개 · 78학점",
+      "parts": [
+        {
+          "slot": 1,
+          "role": "심화전공",
+          "basic": 3,
+          "required": 15,
+          "subtotal": 78
+        }
+      ],
+      "short": "78"
+    }
+  },
+  "liberal": [
+    {
+      "cohort_from": 2024,
+      "cohort_to": null,
+      "basic": 13,
+      "selective": 15,
+      "areas": 4,
+      "total": 31,
+      "assumed": "홈페이지 표는 24학번으로만 적혀 있어요. 25학번 이후에도 같은 표를 적용한다고 봤어요.",
+      "basic_courses": [
+        {
+          "name": "사고와 표현",
+          "credits": 3,
+          "bulk": true
+        },
+        {
+          "name": "영어커뮤니케이션 독해·작문",
+          "credits": 2,
+          "note": "영어 우수자 면제 제도가 있어요",
+          "bulk": true
+        },
+        {
+          "name": "영어커뮤니케이션 청취·회화",
+          "credits": 2,
+          "bulk": true
+        },
+        {
+          "name": "AI와 SW 기초",
+          "credits": 3,
+          "bulk": true
+        },
+        {
+          "name": "한성 이마기난스",
+          "credits": 3,
+          "undeclared_alt": "창의융합 전공탐색",
+          "bulk": true
+        }
+      ],
+      "bulk_enroll": {
+        "note": "그해 신입생의 교양필수는 학사운영팀이 반을 배정해 일괄 수강신청한다 (basic_courses에서 bulk가 true인 과목). 전공기초와 선택필수교양은 학생이 직접 신청한다. 같은 1학년이라도 이전 학번은 일괄 신청되지 않는다. 교양 편성표에는 이 과목들이 1학년 1학기와 2학기 양쪽에 올라 있어, 학생별 학기는 배정된 반에 달려 있다.",
+        "verified_cohorts": [
+          2026
+        ],
+        "sources": [
+          "https://www.hansung.ac.kr/bbs/hansung/2127/219672/artclView.do",
+          "https://www.hansung.ac.kr/bbs/hansung/2127/223881/artclView.do",
+          "https://www.hansung.ac.kr/LibArt/5427/subview.do"
+        ]
+      }
+    },
+    {
+      "cohort_from": 2019,
+      "cohort_to": 2023,
+      "basic": 8,
+      "selective": 7,
+      "areas": 3,
+      "total": 28,
+      "assumed": "홈페이지 표의 교양필수 8~10, 선택필수 7~9학점 중 최솟값을 기준으로 썼어요."
+    },
+    {
+      "cohort_from": 2017,
+      "cohort_to": 2018,
+      "basic": 16,
+      "selective": 0,
+      "areas": 0,
+      "total": 22,
+      "source": [
+        "https://www.hansung.ac.kr/hansung/6219/subview.do",
+        "https://www.hansung.ac.kr/hansung/6218/subview.do",
+        "https://www.hansung.ac.kr/hansung/6217/subview.do"
+      ],
+      "note": "홈페이지의 \"17~18학번 최소 이수 학점\"(교양필수 8과목 16학점, 합계 22학점 이상)과 \"17학번 이후 최소 이수 학점\"(전공), \"16학번 이후\"(130학점, 800포인트)에서 옮겼다.",
+      "basic_courses": [
+        {
+          "name": "상상력 이노베이터",
+          "credits": 2
+        },
+        {
+          "name": "사고와 표현1",
+          "credits": 2
+        },
+        {
+          "name": "사고와 표현2",
+          "credits": 2
+        },
+        {
+          "name": "영어커뮤니케이션 독해/작문",
+          "credits": 2
+        },
+        {
+          "name": "영어커뮤니케이션 청취/회화",
+          "credits": 2
+        },
+        {
+          "name": "문제해결을 위한 코딩 첫 걸음",
+          "credits": 2
+        },
+        {
+          "name": "디자인 Thinking",
+          "credits": 2
+        },
+        {
+          "name": "삶과 꿈",
+          "credits": 2
+        }
+      ]
+    }
+  ],
+  "liberal_areas": [
+    "인문학적 상상력",
+    "사회과학적 상상력",
+    "과학기술 상상력",
+    "예술과 스포츠 상상력",
+    "융합적 상상력"
+  ],
+  "options": {
+    "shared_basic_counts_for_both_tracks": true
+  }
+}

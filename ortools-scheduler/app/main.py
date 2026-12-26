@@ -5,8 +5,10 @@ from app.schemas.common.CP_SAT_request_schema import CPSATRequestSchema
 from app.schemas.recommend_schema import RecommendRequestSchema
 from app.services.CP_SAT import HSU_AUTO_SCHEDULER_CP_SAT
 from app.services.recommend import recommend
+from app.student.router import router as student_router
 
 app = FastAPI()
+app.include_router(student_router)
 
 
 @app.exception_handler(RequestValidationError)

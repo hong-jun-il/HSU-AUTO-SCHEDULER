@@ -1,0 +1,142 @@
+"""화면에 주는 이수내역 검사. 학생은 지어낸 값이다."""
+
+import json
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.student import portal
+from app.student.catalog import get_catalog
+from app.student.record import build_profile, build_record
+from test_portal import _client, _published, _student, page
+
+
+@pytest.fixture
+def student():
+    return portal.build_student(
+        "2100000",
+        portal.parse_basic(page(portal.BASIC)),
+        portal.parse_grades(page(portal.GRADES)),
+        portal.parse_enrolled(page(portal.ENROLLED)),
+        portal.parse_points(page(portal.AUDIT)),
+        get_catalog(),
+    )
+
+
+def test_이수내역에_이름과_학번과_성적을_넣지_않는다(student):
+    text = json.dumps(build_record(student, get_catalog()), ensure_ascii=False)
+    assert not any(secret in text for secret in ("김가상", "2100000", '"A0"', '"C+"'))
+
+
+def test_누구인지_알아보는_학적을_따로_준다(student):
+    assert build_profile(student, get_catalog()) == {
+        "name": "김가상",
+        "admission_year": 2021,
+        "department": "컴퓨터공학부",
+        "grade": 2,
+        "term": 1,
+        "day_or_night": "NIGHT",
+        "tracks": ["웹공학트랙", "빅데이터트랙"],
+    }
+
+
+def test_트랙과_학년과_학기별_과목을_돌려준다(student):
+    record = build_record(student, get_catalog())
+    assert record["tracks"] == ["웹공학트랙", "빅데이터트랙"]
+    assert (record["day_or_night"], record["semester"]) == ("NIGHT", "2022-1")
+    assert (record["current"]["grade"], record["current"]["term"]) == (2, 1)
+    assert (record["next"]["grade"], record["next"]["term"]) == (2, 2)
+    assert {(c["grade"], c["term"]) for c in record["courses"]} == {(1, 1), (1, 2), (2, 1)}
+
+
+def test_졸업요건의_줄을_모두_더하면_졸업학점이다(student):
+    graduation = build_record(student, get_catalog())["graduation"]
+    lines = graduation["lines"]
+    assert [line["key"] for line in lines] == ["track1", "track2", "general", "free"]
+    assert sum(line["required"] for line in lines) == graduation["required"]
+    assert graduation["earned"] == 22 and graduation["in_progress"] == 3
+
+
+def test_채울_학점을_모두_더하면_남은_학점이다(student):
+    record = build_record(student, get_catalog())
+    after = record["graduation"]
+    left = after["required"] - after["earned"] - after["in_progress"]
+    assert sum(fill["credit"] for fill in record["next"]["fills"]) == left
+    # 지금 학기를 다시 짤 때는 지금 듣는 3학점도 아직 채울 것으로 남는다
+    assert sum(fill["credit"] for fill in record["current"]["fills"]) >= left + 3
+
+
+def test_수강신청한_분반을_그대로_돌려준다(student):
+    assert build_record(student, get_catalog())["enrolled"] == {
+        "semester": "2022-1",
+        "lectures": [
+            {"code": "V024003", "section": "A", "name": "웹프로그래밍"},
+            {"code": "V022009", "section": "N", "name": "인공지능"},
+        ],
+    }
+
+
+def test_성적이_나온_뒤에도_수강신청한_분반은_남는다():
+    grades = portal.parse_grades(page(portal.GRADES))
+    enrolled = portal.parse_enrolled(page(portal.ENROLLED))
+    _published(grades, enrolled, 2)
+    record = build_record(_student(grades, enrolled), get_catalog())
+    assert not any(course["in_progress"] for course in record["courses"])
+    assert len(record["enrolled"]["lectures"]) == 2
+
+
+def test_수강신청서가_비어_있으면_시간표에_넣을_것이_없다():
+    student = _student(portal.parse_grades(page(portal.GRADES)), portal.Enrolled(2022, 1, []))
+    assert build_record(student, get_catalog())["enrolled"] is None
+
+
+def _post(monkeypatch, client: httpx.Client, body: dict):
+    read = portal.fetch
+    monkeypatch.setattr(
+        portal, "fetch", lambda no, pw, catalog: read(no, pw, catalog, client=client)
+    )
+    return TestClient(app).post("/student/import", json=body)
+
+
+def test_주소로_불러오면_이수내역을_준다(monkeypatch, caplog):
+    response = _post(
+        monkeypatch,
+        _client("/h_dae/dae_main.html"),
+        {"id": "2100000", "password": "pw-1234"},
+    )
+    assert response.status_code == 200
+    assert response.json()["profile"]["name"] == "김가상"
+    assert len(response.json()["record"]["courses"]) == 11
+    assert not any(secret in caplog.text for secret in ("2100000", "pw-1234"))
+
+
+def test_로그인에_실패하면_401이다(monkeypatch):
+    response = _post(monkeypatch, _client("/"), {"id": "2100000", "password": "pw-1234"})
+    assert (response.status_code, response.json()["detail"]) == (401, "LOGIN_FAILED")
+
+
+def test_화면을_읽지_못하면_502다(monkeypatch):
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path == portal.LOGIN:
+            to = f"{portal.BASE}/h_dae/dae_main.html"
+            return httpx.Response(302, headers={"location": to})
+        return httpx.Response(200, content=b"<html></html>")
+
+    client = httpx.Client(base_url=portal.BASE, transport=httpx.MockTransport(handle))
+    response = _post(monkeypatch, client, {"id": "2100000", "password": "pw-1234"})
+    assert response.status_code == 502
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"id": "abc", "password": "pw-1234"},
+        {"id": "2100000", "password": ["pw-1234"]},
+        {"password": "pw-1234"},
+    ],
+)
+def test_잘못된_요청에도_비밀번호를_되돌려_주지_않는다(body):
+    response = TestClient(app).post("/student/import", json=body)
+    assert response.status_code == 422 and "pw-1234" not in response.text
