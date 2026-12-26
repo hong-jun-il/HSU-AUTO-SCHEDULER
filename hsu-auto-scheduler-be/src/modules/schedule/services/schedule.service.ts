@@ -133,7 +133,11 @@ export class ScheduleService {
     const query = this.lectureRepo
       .createQueryBuilder('l')
       .leftJoinAndSelect('l.course', 'c')
-      .leftJoinAndSelect('c.major_course', 'mc')
+      .leftJoinAndSelect(
+        'c.major_course',
+        'mc',
+        'mc.semester_id = l.semester_id',
+      )
       .leftJoinAndSelect('mc.major', 'm')
       .leftJoinAndSelect('l.offline_schedules', 'os')
       // SQL: 1. 학기 필터링
@@ -337,7 +341,11 @@ export class ScheduleService {
     const query = this.lectureRepo
       .createQueryBuilder('l')
       .leftJoinAndSelect('l.course', 'c')
-      .leftJoinAndSelect('c.major_course', 'mc')
+      .leftJoinAndSelect(
+        'c.major_course',
+        'mc',
+        'mc.semester_id = l.semester_id',
+      )
       .leftJoinAndSelect('mc.major', 'm')
       .leftJoinAndSelect('l.offline_schedules', 'os')
       // SQL: 1. 학기 필터링
