@@ -53,9 +53,24 @@ Velog: https://velog.io/@grt1022rt/hsu-auto-scheduler-prologue
 | `hsu-auto-scheduler-fe` | Next.js 프론트엔드 |
 | `hsu-auto-scheduler-be` | NestJS 메인 API 서버 |
 | `ortools-scheduler` | FastAPI + OR-Tools 시간표 추천 엔진 |
-| `hsu-auto-scheduler-scraper` | 종정시 시간표 수집·변환·전송 (`npm run scrape -- 2026-2`) ([사용법](hsu-auto-scheduler-scraper/README.md)) |
+| `hsu-auto-scheduler-scraper` | 종정시 시간표를 매일 수집해 서버로 보냄 (직접 돌릴 때는 `npm run sync`) ([사용법](hsu-auto-scheduler-scraper/README.md)) |
 | `sql` | DB 초기화 스크립트(`init.sql`), DDL, 마이그레이션 |
 | `nginx` | 리버스 프록시 설정 |
+
+## 💾 저장하는 학생 정보
+
+종정시 비밀번호는 로그인할 때만 쓰고 저장하지 않습니다. 성적도 저장하지 않습니다.
+
+| 어디에 | 무엇을 | 언제까지 |
+| --- | --- | --- |
+| MySQL | 학번, 소속, 입학 연도, 학년·학기, 주야, 트랙, 학기별 시간표와 내 일정 | 학생이 지울 때까지 |
+| Redis | 로그인 토큰(해시), 이름, 이수내역 | 로그아웃하거나 7일 동안 쓰지 않을 때까지 (`SESSION_DAYS`) |
+
+이미 운영 중인 서버에 처음 올릴 때는 `.env`에 `REDIS_PASSWORD`를 넣고, 새 백엔드를 띄우기 전에 아래 파일을 차례로 한 번씩 실행합니다. DB를 새로 만들 때는 자동으로 실행됩니다.
+
+1. `sql/ddl_v2/08_student_table.sql`
+2. `sql/ddl_v2/09_timetable_table.sql`
+3. `sql/ddl_v2/10_major_course_by_semester.sql` (이수구분을 학기별로 나눔. 먼저 DB를 백업하세요)
 
 ## 🤝 Commit Convention
 
