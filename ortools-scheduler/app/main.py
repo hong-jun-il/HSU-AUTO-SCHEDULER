@@ -1,8 +1,23 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from app.schemas.common.CP_SAT_request_schema import CPSATRequestSchema
+from app.schemas.recommend_schema import RecommendRequestSchema
 from app.services.CP_SAT import HSU_AUTO_SCHEDULER_CP_SAT
+from app.services.recommend import recommend
 
 app = FastAPI()
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(_: Request, error: RequestValidationError):
+    """기본 응답은 받은 값을 그대로 되돌려 준다. 비밀번호가 섞일 수 있어 위치와 이유만 준다."""
+    return JSONResponse(
+        status_code=422,
+        content={
+            "detail": [{"loc": e["loc"], "msg": e["msg"]} for e in error.errors()]
+        },
+    )
 
 
 @app.post("/cp-sat")
@@ -15,3 +30,8 @@ def cp_sat(cp_sat_request: CPSATRequestSchema):
         filtered_data, pre_selected_courses, constraints
     )
     return reseponse_data
+
+
+@app.post("/recommend")
+def recommend_timetables(request: RecommendRequestSchema):
+    return recommend(request)

@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   ParseIntPipe,
   Post,
   Query,
@@ -10,10 +11,15 @@ import { ScheduleService } from './services/schedule.service';
 import { FilterDto } from './dto/filter.dto';
 import { ConstraintsDto } from './dto/constraints.dto';
 import { CPSATFilterDto } from './dto/cpsat-filter.dto';
+import { RecommendDto } from './dto/recommend.dto';
+import { RecommendService } from './recommend/recommend.service';
 
 @Controller('schedule')
 export class ScheduleController {
-  constructor(private readonly scheduleService: ScheduleService) {}
+  constructor(
+    private readonly scheduleService: ScheduleService,
+    private readonly recommendService: RecommendService,
+  ) {}
 
   @Get('get-semesters')
   getSemesters() {
@@ -56,5 +62,11 @@ export class ScheduleController {
       filters,
       constraints,
     );
+  }
+  // 채울 학점에 맞춰 추천한다. get-cpsat은 예전 화면이 쓴다
+  @Post('recommend')
+  @HttpCode(200)
+  recommend(@Body() body: RecommendDto) {
+    return this.recommendService.recommend(body);
   }
 }
