@@ -1,35 +1,27 @@
 import "./../styles/globals.css";
+import localFont from "next/font/local";
 import RQProvider from "@/components/RQProvider";
-import ResponsiveProvider from "@/components/ResponsiveProvider";
 import Head from "@/components/SEO/Head";
-import { headers } from "next/headers";
-import OptionalFilterFormProvider from "@/components/CourseFilterFormProvider";
-import CPSATFilterFormProvider from "@/components/CPSATFilterFormProvider";
 
-export default async function RootLayout({
+// Pretendard에서 쓰는 글자만 뽑은 것 (라이선스는 fonts/OFL.txt)
+const sans = localFont({
+  src: "../assets/fonts/CourseFitSans.woff2",
+  weight: "45 920",
+  display: "swap",
+  variable: "--font-scheduler",
+  adjustFontFallback: false,
+});
+
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const header = await headers();
-  const userAgent = header.get("user-agent") || "";
-  const isMobile = /iPhone|iPad|iPod|Android/i.test(userAgent);
-
   return (
-    <html lang="ko">
+    <html lang="ko" className={sans.variable}>
       <Head />
       <body>
-        <RQProvider>
-          <OptionalFilterFormProvider>
-            <CPSATFilterFormProvider>
-              <ResponsiveProvider
-                initialDevice={isMobile ? "mobile" : "desktop"}
-              >
-                {children}
-              </ResponsiveProvider>
-            </CPSATFilterFormProvider>
-          </OptionalFilterFormProvider>
-        </RQProvider>
+        <RQProvider>{children}</RQProvider>
       </body>
     </html>
   );

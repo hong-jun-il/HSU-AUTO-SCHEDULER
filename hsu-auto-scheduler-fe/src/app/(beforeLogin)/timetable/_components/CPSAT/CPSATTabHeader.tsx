@@ -44,6 +44,8 @@ export default function CPSATTabHeader({
     })),
   );
 
+  const currentSolution = CPSATResult[currentIndex];
+
   const handleSelectCPSATResult = () => {
     const shouldSelect = confirm(
       `해당 시간표가 현재 학기의 시간표에 적용됩니다. 계속 하시겠습니까?`,
@@ -56,7 +58,7 @@ export default function CPSATTabHeader({
     resetTimeSelection(currentSemester);
     resetSelectedCourses(currentSemester);
 
-    const CPSATResultCourses = CPSATResult[currentIndex].selected_courses;
+    const CPSATResultCourses = currentSolution.selected_courses;
 
     CPSATResultCourses.forEach((course) => {
       addCourse(currentSemester, course);
@@ -106,6 +108,13 @@ export default function CPSATTabHeader({
           )}
         >
           {currentIndex + 1} / {totalSolutionCount}
+        </span>
+
+        {/* 같은 과목 조합의 분반 배치가 이어서 나오므로, 지금 몇 번째 조합의 몇 번째 배치인지 알려준다 */}
+        <span className={clsx("text-xs font-semibold", "max-md:text-xxs")}>
+          과목 조합 {currentSolution.combination_index}
+          {currentSolution.alternative_count > 1 &&
+            ` · 분반 배치 ${currentSolution.alternative_index}/${currentSolution.alternative_count}`}
         </span>
       </div>
 

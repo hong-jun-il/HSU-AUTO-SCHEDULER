@@ -37,6 +37,7 @@ export class PersistenceService {
   // major-courses table 저장 메서드
   async bulkUpsertMajorCourse(
     queryRunner: QueryRunner,
+    semesterId: string,
     courses: CourseDto[],
     majorEntity: MajorEntity,
     courseIdMap: Map<string, string>,
@@ -45,6 +46,7 @@ export class PersistenceService {
       const courseId = courseIdMap.get(course.code);
 
       return {
+        semester_id: semesterId,
         major_id: majorEntity.id,
         course_id: courseId,
         requirement_type: course.requirement_type,
@@ -58,7 +60,7 @@ export class PersistenceService {
     }
 
     await queryRunner.manager.upsert(MajorCourseEntity, majorCourseData, {
-      conflictPaths: ['major_id', 'course_id'],
+      conflictPaths: ['semester_id', 'major_id', 'course_id'],
       skipUpdateIfNoValuesChanged: true,
     });
   }

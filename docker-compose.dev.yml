@@ -16,8 +16,19 @@ services:
 
       # 컨테이너 최초 실행 시 init.sql 자동 실행
       - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - ./sql/ddl_v2/08_student_table.sql:/docker-entrypoint-initdb.d/z08_student.sql
+      - ./sql/ddl_v2/09_timetable_table.sql:/docker-entrypoint-initdb.d/z09_timetable.sql
+      - ./sql/ddl_v2/10_major_course_by_semester.sql:/docker-entrypoint-initdb.d/z10_major_course.sql
 
       # SQL 파일 접근용
       - ./sql:/sql
+  # 로그인한 학생의 이름과 이수내역. 디스크에 남기지 않는다. 이 컴퓨터에서만 붙는다
+  redis:
+    image: redis:8-alpine
+    container_name: scheduler-redis
+    restart: always
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6380}:6379"
 volumes:
   hsu_auto_scheduler_mysql_data:

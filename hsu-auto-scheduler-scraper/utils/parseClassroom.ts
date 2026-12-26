@@ -12,7 +12,7 @@ import { TimePlaceDBType } from "../type/timeplace.type";
  * 교시 규칙 (2026-2학기 전 강의 1,487개를 에브리타임 시간표와 대조해 확인)
  *   - 주간 N교시(1~9): (8+N):00부터 60분. 앞 30분이 "N", 뒤 30분이 "NM".
  *   - 야간 N교시(10~): 18:00 + (N-10)*55분부터 55분. 반쪽(27.5분)은 5분 단위로 반올림.
- *   - "a~b" = a의 시작부터 b의 끝까지.
+ *   - "a~b" = a의 시작부터 b의 끝까지. "a"만 있으면 그 반쪽 교시 하나다. (예: 2025-2 "우촌관405 목8M")
  *   - 예외: 14M 종료는 22:30 (에브리타임 1건 기준, 공식 시간표로 미확인).
  */
 
@@ -51,7 +51,7 @@ export function periodToMinutes(label: string): { start: number; end: number } {
   return { start, end };
 }
 
-const TIME_TOKEN = /^([월화수목금토일])(\d+M?)~(\d+M?)$/;
+const TIME_TOKEN = /^([월화수목금토일])(\d+M?)(?:~(\d+M?))?$/;
 
 export function parseClassroom(classroom: string): {
   online_hour: number;
@@ -79,7 +79,7 @@ export function parseClassroom(classroom: string): {
 
     const place = m[1].replace(/\s+/g, " ").trim();
     for (const token of tokens) {
-      const [, day, from, to] = token.match(TIME_TOKEN)!;
+      const [, day, from, to = from] = token.match(TIME_TOKEN)!;
       const start_time = periodToMinutes(from).start;
       const end_time = periodToMinutes(to).end;
       if (end_time <= start_time) {

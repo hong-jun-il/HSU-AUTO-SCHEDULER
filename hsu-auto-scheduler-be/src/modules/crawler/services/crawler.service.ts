@@ -111,6 +111,7 @@ export class CrawlerService {
 
       await this.persistenceService.bulkUpsertMajorCourse(
         queryRunner,
+        semesterId,
         courses,
         majorEntity,
         courseIdMap,
