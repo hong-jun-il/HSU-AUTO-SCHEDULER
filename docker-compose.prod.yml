@@ -30,9 +30,22 @@ services:
 
       # 컨테이너 최초 실행 시 init.sql 자동 실행
       - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - ./sql/ddl_v2/08_student_table.sql:/docker-entrypoint-initdb.d/z08_student.sql
+      - ./sql/ddl_v2/09_timetable_table.sql:/docker-entrypoint-initdb.d/z09_timetable.sql
+      - ./sql/ddl_v2/10_major_course_by_semester.sql:/docker-entrypoint-initdb.d/z10_major_course.sql
 
       # SQL 파일 접근용
       - ./sql:/sql
+  # 로그인한 학생의 이름과 이수내역을 7일 동안 둔다.
+  # 디스크에 남기지 않으려고 스냅샷과 AOF를 끄고 볼륨도 붙이지 않는다. 다시 뜨면 비워지고, 학생은 다시 불러오면 된다
+  redis:
+    image: redis:8-alpine
+    restart: always
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Redis 비밀번호를 .env에 넣어 주세요}
+    command: ["sh", "-c", "exec redis-server --save '' --appendonly no --requirepass \"$$REDIS_PASSWORD\""]
+    networks:
+      - private
   fastapi:
     build:
       context: ./ortools-scheduler
@@ -60,6 +73,25 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       DB_DATABASE: ${DB_DATABASE}
       FAST_API_BASE_URL: ${FAST_API_BASE_URL}
+      CRAWLER_TOKEN: ${CRAWLER_TOKEN:?강의 수집용 토큰을 .env에 넣어 주세요}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      SESSION_DAYS: ${SESSION_DAYS:-7}
+  # 매일 새벽 학교 강의시간표를 받아 DB와 맞춘다
+  collector:
+    build:
+      context: ./hsu-auto-scheduler-scraper
+    restart: always
+    networks:
+      # 학교 사이트로 나가고(public), nestjs를 부른다(private)
+      - public
+      - private
+    environment:
+      BASE_URL: http://nestjs:${NESTJS_PORT}
+      CRAWLER_TOKEN: ${CRAWLER_TOKEN}
+      CRON_SCHEDULE: ${CRON_SCHEDULE:-0 5 * * *}
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+    depends_on:
+      - nestjs
 networks:
   public:
   private:
