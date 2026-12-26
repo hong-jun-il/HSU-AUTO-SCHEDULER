@@ -1,0 +1,118 @@
+/*
+ * 새 화면의 색. coursefit의 토큰을 옮겼다.
+ * 크기는 이 프로젝트의 spacing·text 단위가 Tailwind 기본과 달라, 새 화면에서는 px로 적는다 (예: p-[16px]).
+ */
+@theme {
+    --font-sans: var(--font-scheduler), "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+
+    --color-ink: #17191c;
+    --color-body: #3b4350;
+    --color-muted: #5b6370;
+    --color-hint: #656d79;
+    --color-line: #e5e8ec;
+    --color-line-strong: #cfd5dc;
+    --color-surface: #f3f5f8;
+    --color-surface-2: #eef1f4;
+    --color-track-soft: #e9ecf0;
+
+    --color-primary: #3a74d0;
+    --color-primary-strong: #2a5bab;
+    --color-primary-deep: #032e6e;
+    --color-primary-soft: #e8f0fb;
+    --color-primary-line: #cfe0f7;
+    --color-success: #0a6b46;
+    --color-danger: #c23b18;
+    --color-danger-deep: #a83212;
+
+    /* 빼고 싶은 시간 표: 들을 수 있는 칸과 뺀 칸 */
+    --color-pick: #d5e4fb;
+    --color-pick-off: #b9c1cc;
+
+    /* 시간표의 강의 칸: 바탕과 글자 다섯 쌍, 요일 기둥의 바탕 */
+    --color-tt1: #e3ecfa;
+    --color-tt1-ink: #2a5bab;
+    --color-tt2: #e1f3fa;
+    --color-tt2-ink: #0a6f99;
+    --color-tt3: #ebe9fb;
+    --color-tt3-ink: #5246b8;
+    --color-tt4: #fdeee3;
+    --color-tt4-ink: #a35314;
+    --color-tt5: #e3f5ec;
+    --color-tt5-ink: #167a4c;
+    --color-tt-col: #f6f7f9;
+
+    /* 졸업요건: 1트랙, 2트랙, 교양, 자유선택. soft는 듣고 있는 몫 */
+    --color-req-track1: #3a74d0;
+    --color-req-track1-soft: #a9c6f0;
+    --color-req-track2: #0f9bb8;
+    --color-req-track2-soft: #a3dbe7;
+    --color-req-general: #7b5bd6;
+    --color-req-general-soft: #cabcf2;
+    --color-req-free: #f0962e;
+    --color-req-free-soft: #fbd6a8;
+    --color-req-rest: #e6eaef;
+}
+
+@layer components {
+    /* 누르면 살짝 눌리는 단추 */
+    .press {
+        transition: transform 0.15s ease-out, background-color 0.2s, color 0.2s, border-color 0.2s;
+    }
+
+    .press:active:not(:disabled) {
+        transform: scale(0.97);
+    }
+
+    .app :is(button, input, select, a, [tabindex]):focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 2px;
+    }
+
+    .app button:disabled,
+    .app [aria-disabled="true"] {
+        cursor: default;
+    }
+
+    .dialog {
+        margin: auto;
+        max-width: none;
+        max-height: none;
+        overflow: visible;
+        background: none;
+    }
+
+    .dialog::backdrop {
+        background: rgb(23 25 28 / 0.4);
+    }
+
+    .dialog[open] {
+        animation: dialog-in 0.18s ease-out;
+    }
+
+    .dialog[open]::backdrop {
+        animation: backdrop-in 0.18s ease-out;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+
+        .press,
+        .dialog[open],
+        .dialog[open]::backdrop {
+            animation: none;
+            transition: none;
+        }
+    }
+}
+
+@keyframes dialog-in {
+    from {
+        opacity: 0;
+        transform: scale(0.96);
+    }
+}
+
+@keyframes backdrop-in {
+    from {
+        opacity: 0;
+    }
+}

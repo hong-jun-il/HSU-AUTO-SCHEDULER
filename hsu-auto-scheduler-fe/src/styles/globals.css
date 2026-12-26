@@ -2,6 +2,7 @@
 @import "./sizes.css";
 @import "./colors.css";
 @import "./animations.css";
+@import "./tokens.css";
 
 :root {
     /* 강의 호버 시 미리보기 */

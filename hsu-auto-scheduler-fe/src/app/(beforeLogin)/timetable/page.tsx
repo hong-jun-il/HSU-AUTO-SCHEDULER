@@ -1,5 +1,10 @@
-import TimeTableMain from "./_components/table/TimeTableMain";
+import { Suspense } from "react";
+import { TimetablePage } from "@/features/pages";
 
-export default function TimeTablePage() {
-  return <TimeTableMain />;
+export default function Page() {
+  return (
+    <Suspense>
+      <TimetablePage />
+    </Suspense>
+  );
 }
