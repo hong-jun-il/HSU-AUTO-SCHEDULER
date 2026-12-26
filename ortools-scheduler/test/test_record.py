@@ -68,6 +68,27 @@ def test_채울_학점을_모두_더하면_남은_학점이다(student):
     assert sum(fill["credit"] for fill in record["current"]["fills"]) >= left + 3
 
 
+def test_요건마다_부족한_학점은_겹쳐_센다(student):
+    record = build_record(student, get_catalog())
+    shortages = {(s["kind"], s.get("major")): s["credit"] for s in record["next"]["shortages"]}
+    fills = record["next"]["fills"]
+    for track in record["tracks"]:
+        # 트랙의 줄을 더하면 그 트랙에 부족한 학점이거나, 전기·전필이 남아 그보다 많다
+        lines = sum(f["credit"] for f in fills if f.get("major") == track)
+        assert lines >= shortages["MAJOR", track] > 0
+    # 졸업학점은 모든 줄에 걸친다
+    assert shortages["FREE", None] <= sum(f["credit"] for f in fills)
+    assert record["admission_year"] == 2021
+
+
+def test_학번에_맞는_편성표를_트랙마다_준다():
+    params = {"admission_year": 2023, "tracks": ["웹공학 트랙", "없는트랙"]}
+    body = TestClient(app).get("/student/curriculum", params=params).json()
+    assert body["없는트랙"] == []
+    course = next(c for c in body["웹공학 트랙"] if c["name"] == "웹프로그래밍")
+    assert course["type"] in ("MAJOR_REQUIRED", "MAJOR_ELECTIVE") and course["grade"] == 2
+
+
 def test_수강신청한_분반을_그대로_돌려준다(student):
     assert build_record(student, get_catalog())["enrolled"] == {
         "semester": "2022-1",

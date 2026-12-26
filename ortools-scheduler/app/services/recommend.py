@@ -16,6 +16,7 @@ from app.services.CP_SAT import (
     TOTAL_TIME_LIMIT,
     TimetableModel,
     find_section_alternatives,
+    run_solver,
     solve,
 )
 from app.services.constraints import (
@@ -29,25 +30,26 @@ from app.services.solution_builder import build_solution
 from app.utils.get_sessions_by_day import get_sessions_by_day
 from app.utils.group_same_time_sections import group_same_time_sections
 
-# 전공 줄로 보는 무게. 이보다 가벼운 줄(교양, 자유선택)은 과목만 바꿔도 비슷한 시간표가 끝없이 나온다
-MAJOR_WEIGHT = 3
 
-
-# 전공 줄을 채울 수 있는 과목들
+# 전공의 요건을 채우는 과목들
 def _major_codes(request: RecommendRequestSchema) -> set[str]:
     return {
         code
-        for code, lines in request.eligible.items()
-        if any(request.lines[line].weight >= MAJOR_WEIGHT for line in lines)
+        for code, places in request.places.items()
+        if any(request.goals[goal].major for place in places for goal in place.goals)
     }
 
 
-# 줄마다 채운 학점으로 점수 식을 만드는 함수. 클수록 좋다
-#   1. 줄에 채운 학점이 많을수록
-#   2. 먼저 채울 줄(전기·전필 > 전선 > 교양 > 자유선택)을 채울수록
-#   3. 어느 줄에도 들지 않고 버려지는 학점이 적을수록
-#   4. 전학년 전공이 적을수록 (인턴십이나 융합 프로젝트처럼 따로 뽑는 수업이 많다)
-#   5. 온라인 강의가 많을수록
+# 채운 학점으로 점수 식을 만드는 함수. 클수록 좋다
+#   1. 졸업까지 남은 학점(줄)을 많이 줄일수록
+#   2. 전공의 부족한 요건(전공기초, 전공필수, 트랙 학점)을 많이 메울수록
+#      전공은 열리는 학기가 정해져 있어 교양보다 먼저 채운다. 전공기초와 전공필수는 제 요건과 트랙 학점을
+#      함께 메워 두 번 세므로 전공선택보다 앞선다
+#   3. 교양의 부족한 요건과 졸업학점을 많이 메울수록
+#   4. 어느 줄에도 들지 않고 버려지는 학점이 적을수록
+#   5. 전학년 전공이 적을수록 (인턴십이나 융합 프로젝트처럼 따로 뽑는 수업이 많다)
+#   6. 온라인 강의가 많을수록
+# 1~3은 coursefit의 시간표 추천과 같은 순위다
 # 위 순위가 아래 순위에 뒤집히지 않게, 아래 순위들이 낼 수 있는 값의 합보다 크게 가중치를 잡는다
 def get_fill_score(
     model: cp_model.CpModel,
@@ -56,35 +58,61 @@ def get_fill_score(
     code_to_indices: dict[str, list[int]],
     request: RecommendRequestSchema,
 ):
-    lines = request.lines
     must_codes = {
         *request.must_codes,
         *(course.code for course in courses if course.id in set(request.must_ids)),
     }
-    credits_by_line: defaultdict[int, list] = defaultdict(list)
-
+    # 자리가 같은 과목들은 어느 과목이 어느 줄을 채우는지 따지지 않고 학점의 합으로만 센다
+    chosen: defaultdict[tuple, list[tuple[int, object]]] = defaultdict(list)
     for code, indices in code_to_indices.items():
         selected = sum(is_selected[i] for i in indices)
-        # 과목 하나는 많아야 한 줄만 채운다. 전필이면서 전선인 과목을 두 번 세지 않는다
-        assigned = []
-        for line in request.eligible.get(code, []):
-            var = model.NewBoolVar(f"{code}_fills_{line}")
-            assigned.append(var)
-            credits_by_line[line].append(courses[indices[0]].credit * var)
-        model.Add(sum(assigned) <= selected)
-        # 꼭 넣을 과목이 아니면 줄을 채우는 것만 고른다
-        if code not in must_codes:
-            model.Add(selected <= sum(assigned))
+        places = request.places.get(code, [])
+        at = [selected]
+        if len(places) != 1:
+            # 두 트랙에 모두 있는 과목은 어느 트랙에 넣을지도 함께 정한다
+            at = [model.NewBoolVar(f"{code}_at_{n}") for n in range(len(places))]
+            if places or code not in must_codes:
+                model.Add(sum(at) == selected)
+        for place, var in zip(places, at):
+            group = (tuple(place.lines), tuple(place.goals), code in must_codes)
+            chosen[group].append((courses[indices[0]].credit, var))
 
-    largest = max((course.credit for course in courses), default=1)
-    filled = []
-    for number, line in enumerate(lines):
-        var = model.NewIntVar(0, line.credit, f"line{number}_filled")
-        model.Add(var <= sum(credits_by_line[number]))
-        # 이미 다 채운 줄에 과목을 더 얹지 않는다. 마지막 과목이 조금 넘치는 것은 둔다
-        model.Add(sum(credits_by_line[number]) <= line.credit + largest - 1)
-        filled.append(var)
+    into_line: defaultdict[int, list] = defaultdict(list)
+    into_goal: defaultdict[int, list] = defaultdict(list)
+    for number, ((lines, goals, must), terms) in enumerate(chosen.items()):
+        credit = sum(credit * var for credit, var in terms)
+        flows = []
+        for line in lines:
+            var = model.NewIntVar(0, request.lines[line].credit, f"g{number}_l{line}")
+            flows.append(var)
+            into_line[line].append(var)
+        model.Add(sum(flows) <= credit)
+        # 꼭 넣을 과목이 아니면 줄을 채우는 것만 고른다. 마지막 과목이 조금 넘치는 것은 둔다
+        if not must:
+            model.Add(credit <= sum(flows) + max(credit for credit, _ in terms) - 1)
+        # 어느 줄에도 들지 않고 넘친 학점은 요건을 메운 것으로 치지 않는다
+        for goal in goals:
+            into_goal[goal].extend(flows)
+    for number, line in enumerate(request.lines):
+        model.Add(sum(into_line[number]) <= line.credit)
 
+    # 요건 하나는 부족한 만큼까지만 센다. 최대 학점보다 많이 메울 수는 없다
+    cap = request.max_credit
+    met = {True: [], False: []}
+    top = {True: 0, False: 0}
+    for number, goal in enumerate(request.goals):
+        limit = min(goal.credit, cap)
+        var = model.NewIntVar(0, limit, f"goal{number}")
+        model.Add(var <= sum(into_goal[number]))
+        met[goal.major].append(var)
+        top[goal.major] += limit
+
+    used = sum(sum(into_line[number]) for number in range(len(request.lines)))
+    filled = sum(
+        sum(into_line[number])
+        for number, line in enumerate(request.lines)
+        if line.counted
+    )
     total = sum(course.credit * cur for course, cur in zip(courses, is_selected))
     online = sum(
         cur
@@ -97,21 +125,21 @@ def get_fill_score(
         for course, cur in zip(courses, is_selected)
         if 0 in course.grades and course.code in majors
     )
-    # 과목마다 1학점은 넘으므로, 고른 강의 수는 최대 학점을 넘지 않는다
-    cap = request.max_credit
+    # 과목은 적어도 1학점이라, 고른 강의 수는 최대 학점을 넘지 않는다
     all_grade_weight = cap + 1
     waste_weight = all_grade_weight * cap + cap + 1
-    rank_weight = waste_weight * (cap + 1)
-    top = max((line.weight for line in lines), default=0)
-    fill_weight = rank_weight * (top * cap + 1)
+    rest_weight = waste_weight * (cap + 1)
+    major_weight = rest_weight * (top[False] + 1)
+    fill_weight = major_weight * (top[True] + 1)
 
     return (
-        fill_weight * sum(filled)
-        + rank_weight * sum(line.weight * var for line, var in zip(lines, filled))
-        - waste_weight * (total - sum(filled))
+        fill_weight * filled
+        + major_weight * sum(met[True])
+        + rest_weight * sum(met[False])
+        - waste_weight * (total - used)
         - all_grade_weight * all_grade
         + online
-    ), sum(filled)
+    ), filled
 
 
 def build_model(courses: list[CourseSchema], request: RecommendRequestSchema):
@@ -168,13 +196,10 @@ def find_combinations(
     if first is None:
         return []
 
-    def credit_of(indices: list[int]) -> int:
-        return sum(courses[i].credit for i in indices)
-
     combinations = [first]
     # 앞의 조합보다 덜 채우는 시간표는 다른 조합이 남아 있는 동안 받지 않는다
     strict, loose = base.clone(), base.clone()
-    strict.model.Add(filled >= _filled_credit(first, courses, request))
+    strict.model.Add(filled >= _filled_credit(base, filled, first, deadline))
 
     def forbid(model: TimetableModel, combination: list[int], codes: set[str] | None):
         chosen = {courses[i].code for i in combination}
@@ -206,27 +231,14 @@ def find_combinations(
 
 # 고른 과목들이 줄을 최대로 채우면 몇 학점인지 세는 함수
 def _filled_credit(
-    indices: list[int], courses: list[CourseSchema], request: RecommendRequestSchema
+    base: TimetableModel, filled, combination: list[int], deadline: float
 ) -> int:
-    model = cp_model.CpModel()
-    by_line: defaultdict[int, list] = defaultdict(list)
-    for i in indices:
-        assigned = []
-        for line in request.eligible.get(courses[i].code, []):
-            var = model.NewBoolVar("")
-            assigned.append(var)
-            by_line[line].append(courses[i].credit * var)
-        model.AddAtMostOne(assigned)
-    filled = []
-    for number, line in enumerate(request.lines):
-        var = model.NewIntVar(0, line.credit, "")
-        model.Add(var <= sum(by_line[number]))
-        filled.append(var)
-    model.Maximize(sum(filled))
-    solver = cp_model.CpSolver()
-    solver.parameters.num_workers = 1
-    solver.Solve(model)
-    return round(solver.ObjectiveValue())
+    model = base.model.Clone()
+    for i in combination:
+        model.Add(base.is_selected[i] == 1)
+    model.Maximize(filled)
+    solver = run_solver(model, deadline)
+    return round(solver.ObjectiveValue()) if solver else 0
 
 
 def recommend(request: RecommendRequestSchema):

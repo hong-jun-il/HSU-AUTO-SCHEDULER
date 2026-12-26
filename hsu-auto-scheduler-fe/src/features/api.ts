@@ -5,7 +5,16 @@ import { SemesterType } from "@/types/semester.type";
 import { WeekdayEnum } from "@/enums/weekday.enum";
 import type { Student } from "./account/account";
 import type { SavedTimetable, TimetableContent } from "./account/merge";
+import { Curriculum } from "./timetable/lectures";
 import { FillKind, StudentRecord } from "./record/record";
+
+type RequestFill = {
+  kind: FillKind;
+  credit: number;
+  track?: string;
+  names?: string[];
+  areas?: number;
+};
 
 export type RecommendRequest = {
   semester_id: string;
@@ -14,12 +23,10 @@ export type RecommendRequest = {
   max_credit: number;
   daily_lecture_limit: number;
   include_online: boolean;
-  fills: {
-    kind: FillKind;
-    credit: number;
-    major_id?: string;
-    names?: string[];
-  }[];
+  admission_year: number;
+  tracks: string[];
+  fills: RequestFill[];
+  shortages?: RequestFill[];
   must_lecture_ids: string[];
   must_codes: string[];
   taken: { code: string | null; name: string }[] | null;
@@ -106,6 +113,14 @@ export const api = {
   majors: (semester: string) =>
     call<MajorType[]>(
       `/schedule/get-majors?semesterId=${encodeURIComponent(semester)}`,
+    ),
+  /** 그 학번이 따르는, 트랙마다의 편성표 */
+  curriculum: (admissionYear: number, tracks: string[]) =>
+    call<Curriculum>(
+      `/schedule/get-curriculum?${new URLSearchParams([
+        ["admissionYear", String(admissionYear)],
+        ...tracks.map((track) => ["tracks", track]),
+      ])}`,
     ),
   /** 한 학기의 분반 전부. majorId를 주면 그 트랙에 열린 것만, 그 트랙에서의 이수구분과 학년으로 준다 */
   lectures: async (semester: string, majorId: string | null) => {

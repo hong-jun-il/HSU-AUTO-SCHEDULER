@@ -11,7 +11,9 @@ import { ScheduleService } from './services/schedule.service';
 import { FilterDto } from './dto/filter.dto';
 import { ConstraintsDto } from './dto/constraints.dto';
 import { CPSATFilterDto } from './dto/cpsat-filter.dto';
+import { CurriculumDto } from './dto/curriculum.dto';
 import { RecommendDto } from './dto/recommend.dto';
+import { CurriculumService } from './recommend/curriculum.service';
 import { RecommendService } from './recommend/recommend.service';
 
 @Controller('schedule')
@@ -19,6 +21,7 @@ export class ScheduleController {
   constructor(
     private readonly scheduleService: ScheduleService,
     private readonly recommendService: RecommendService,
+    private readonly curriculumService: CurriculumService,
   ) {}
 
   @Get('get-semesters')
@@ -29,6 +32,12 @@ export class ScheduleController {
   @Get('get-majors')
   getMajors(@Query('semesterId') semesterId: string) {
     return this.scheduleService.getMajors(semesterId);
+  }
+
+  /** 트랙마다의 편성표. 화면이 담은 과목이 내 전필인지 전선인지 셀 때 쓴다 */
+  @Get('get-curriculum')
+  async getCurriculum(@Query() { admissionYear, tracks }: CurriculumDto) {
+    return { data: await this.curriculumService.of(admissionYear, tracks) };
   }
 
   // 필터가 너무 많으므로 POST로 바꿈

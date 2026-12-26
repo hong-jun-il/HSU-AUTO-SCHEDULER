@@ -85,6 +85,37 @@ def _basic_names(student: Student, catalog: Catalog) -> list[str]:
     ]
 
 
+def _missing_areas(liberal: dict[str, Any]) -> int:
+    """아직 안 들은 선택필수 영역 때문에 남는 학점. 영역은 하나에 최소 2학점이다."""
+    return max(0, liberal["areas"]["required"] - liberal["areas"]["earned"]) * 2
+
+
+def shortages(
+    student: Student, catalog: Catalog, courses: list[TakenCourse]
+) -> list[dict[str, Any]]:
+    """요건마다 부족한 학점. fills와 달리 겹쳐 센다: 전필은 그 트랙 전체(MAJOR)와 졸업학점(FREE)에도 들어 있다.
+
+    추천이 무엇을 먼저 채울지 정할 때 쓴다.
+    """
+    result = check(student, catalog, courses=courses)
+    out: list[dict[str, Any]] = []
+
+    def add(kind: str, credit: float, **more: Any) -> None:
+        if credit > 0:
+            out.append({"kind": kind, "credit": credit, **more})
+
+    for track in result["tracks"]:
+        add("BASIC", track["basic"]["short"], major=track["name"])
+        add("REQUIRED", track["required"]["short"], major=track["name"])
+        add("MAJOR", track["subtotal"]["short"], major=track["name"])
+    if liberal := result["liberal"]:
+        add("GENERAL_REQUIRED", liberal["basic"]["short"])
+        add("GENERAL_SELECTIVE", liberal["selective"]["short"])
+        add("GENERAL", liberal["total"]["short"])
+    add("FREE", result["total"]["short"])
+    return out
+
+
 def fills(
     student: Student, catalog: Catalog, courses: list[TakenCourse]
 ) -> list[dict[str, Any]]:
@@ -105,14 +136,11 @@ def fills(
     liberal = result["liberal"]
     if liberal:
         basic = liberal["basic"]["short"]
-        areas = liberal["areas"]
-        # 영역은 하나에 최소 2학점이다. 열린 강의의 영역은 자료에 없어 학점으로만 채운다
-        selective = max(
-            liberal["selective"]["short"],
-            max(0, areas["required"] - areas["earned"]) * 2,
-        )
+        # 열린 강의가 어느 영역인지는 자료에 없다. 안 들은 영역의 몫(areas)은 추천으로 줄었다고 볼 수 없다
+        areas = _missing_areas(liberal)
+        selective = max(liberal["selective"]["short"], areas)
         add("GENERAL_REQUIRED", basic, names=_basic_names(student, catalog))
-        add("GENERAL_SELECTIVE", selective)
+        add("GENERAL_SELECTIVE", selective, areas=areas)
         add("GENERAL", liberal["total"]["short"] - basic - selective)
     add("FREE", result["free_credits_needed"])
     return out
@@ -220,9 +248,11 @@ def build_record(student: Student, catalog: Catalog) -> dict[str, Any]:
             "term": at % 2 + 1,
             "max_credit": term_cap(student, catalog, at),
             "fills": fills(student, catalog, courses),
+            "shortages": shortages(student, catalog, courses),
         }
 
     return {
+        "admission_year": student.cohort,
         "day_or_night": _day_or_night(student),
         "tracks": _tracks(student, catalog),
         "semester": f"{now[0]}-{now[1]}",

@@ -8,11 +8,12 @@ import { DEFAULT_SEMESTER } from "@/constants/semester.const";
 import { useTimetableStore } from "@/store/timetable/timetableStore";
 import { PersonalScheduleType } from "@/types/schemas/personal_schedule.schema";
 import { api } from "./api";
-import { profileFor, useStudentStore } from "./record/record";
+import { admissionYearOf, profileFor, useStudentStore } from "./record/record";
 import {
   CreditPart,
   creditsByType,
   findMajors,
+  MyTrack,
   Section,
 } from "./timetable/lectures";
 
@@ -71,20 +72,48 @@ export function useCreditParts(
   semester: string,
   sections: Section[],
 ): CreditPart[] {
-  const tracks = useProfile(semester)?.tracks ?? NONE;
+  const profile = useProfile(semester);
+  const record = useStudentStore((state) => state.record);
+  const tracks = profile?.tracks ?? NONE;
+  const admissionYear = admissionYearOf(record, profile?.grade ?? 1, semester);
   const majors = useMajors(semester);
-  const mine = useQueries({
-    queries: findMajors(majors.data ?? NONE, tracks).map((major) =>
-      lecturesQuery(semester, major.id),
-    ),
+  const curriculum = useQuery({
+    queryKey: ["curriculum", admissionYear, tracks],
+    queryFn: () => api.curriculum(admissionYear, tracks),
+    staleTime: HOUR,
+    enabled: tracks.length > 0,
+  });
+  const lectures = useQueries({
+    queries: tracks.map((track) => {
+      const [major] = findMajors(majors.data ?? NONE, [track]);
+      return major ? lecturesQuery(semester, major.id) : noLectures(track);
+    }),
     combine: ready,
   });
-  const waiting = tracks.length > 0 && !majors.data;
-  return useMemo(
-    () => (waiting || !mine ? NONE : creditsByType(sections, mine)),
-    [waiting, mine, sections],
-  );
+  // 편성표를 받지 못하면 강의시간표의 이수구분으로 센다
+  const waiting =
+    tracks.length > 0 && (!majors.data || curriculum.isPending || !lectures);
+  return useMemo(() => {
+    if (waiting) return NONE;
+    const mine = tracks.map<MyTrack>((track, i) => ({
+      curriculum: curriculum.data?.[track] ?? NONE,
+      lectures: lectures?.[i] ?? NONE,
+    }));
+    // 편성표도 이 학기의 강의도 없는 트랙은 모르는 트랙이다
+    return creditsByType(
+      sections,
+      mine.filter((my) => my.curriculum.length + my.lectures.length > 0),
+    );
+  }, [waiting, tracks, curriculum.data, lectures, sections]);
 }
+
+/** 이 학기에 열리지 않은 트랙의 강의 */
+const noLectures = (track: string) =>
+  queryOptions({
+    queryKey: ["lectures", "none", track],
+    queryFn: (): Section[] => [],
+    staleTime: HOUR,
+  });
 
 /** 모두 받았으면 그 목록들, 아니면 null */
 const ready = (results: { data?: Section[] }[]): Section[][] | null =>

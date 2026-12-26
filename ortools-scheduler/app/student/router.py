@@ -2,7 +2,9 @@
 
 import logging
 
-from fastapi import APIRouter, HTTPException
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field, SecretStr
 
 from app.student import portal
@@ -16,6 +18,13 @@ router = APIRouter(prefix="/student")
 class ImportRequest(BaseModel):
     id: str = Field(pattern=r"^\d{5,10}$")
     password: SecretStr = Field(min_length=1, max_length=100)
+
+
+@router.get("/curriculum")
+def curriculum(admission_year: int, tracks: Annotated[list[str], Query(max_length=4)]):
+    """그 학번이 따르는 트랙들의 편성표. 받은 트랙 이름마다 과목 목록을 준다."""
+    catalog = get_catalog().for_cohort(admission_year)
+    return {track: catalog.courses_of(track) for track in tracks}
 
 
 @router.post("/import")

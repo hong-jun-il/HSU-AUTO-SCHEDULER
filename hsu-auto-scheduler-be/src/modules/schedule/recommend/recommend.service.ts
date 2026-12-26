@@ -7,6 +7,7 @@ import { Repository } from 'typeorm';
 import { CourseViewDto } from '../dto/course-view.dto';
 import { RecommendDto } from '../dto/recommend.dto';
 import { NoResult, OpenLecture, pickCandidates } from './candidates';
+import { CurriculumService } from './curriculum.service';
 
 /** 교양을 여는 곳의 학과 코드는 L11로 시작한다. 사이버대는 U로 시작한다 */
 const GENERAL_CODE = 'L11';
@@ -42,7 +43,7 @@ function toLecture(row: LectureEntity): Lecture {
     remark: row.remark,
     offline_schedules: row.offline_schedules,
     links: links.map((link) => ({
-      major_id: link.major_id,
+      major: link.major.name,
       general: link.major.code.startsWith(GENERAL_CODE),
       type: link.requirement_type,
       grade: link.grade,
@@ -57,6 +58,7 @@ export class RecommendService {
     @InjectRepository(LectureEntity)
     private readonly lectureRepo: Repository<LectureEntity>,
     private readonly http: HttpService,
+    private readonly curriculum: CurriculumService,
   ) {}
 
   async recommend(request: RecommendDto) {
@@ -73,7 +75,11 @@ export class RecommendService {
       .where('lecture.semester_id = :id', { id: request.semester_id })
       .orderBy('lecture.id', 'ASC')
       .getMany();
-    const picked = pickCandidates(rows.map(toLecture), request);
+    const picked = pickCandidates(
+      rows.map(toLecture),
+      request,
+      await this.curriculum.of(request.admission_year, request.tracks),
+    );
     if (picked.reason) return this.empty(picked.reason, picked.names);
 
     const response = await firstValueFrom(
@@ -84,7 +90,8 @@ export class RecommendService {
           must_ids: request.must_lecture_ids,
           must_codes: unique(request.must_codes),
           lines: picked.lines,
-          eligible: picked.eligible,
+          goals: picked.goals,
+          places: picked.places,
           max_credit: request.max_credit,
           daily_lecture_limit: request.daily_lecture_limit,
         },

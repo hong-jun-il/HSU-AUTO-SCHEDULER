@@ -9,6 +9,12 @@ from typing import Any
 
 DATA = Path(__file__).resolve().parent / "data"
 CATEGORY_KO = {"basic": "전기", "required": "전필", "elective": "전선"}
+# 백엔드와 화면이 쓰는 이수구분 이름
+REQUIREMENT_TYPE = {
+    "basic": "MAJOR_BASIC",
+    "required": "MAJOR_REQUIRED",
+    "elective": "MAJOR_ELECTIVE",
+}
 
 
 def norm(name: str) -> str:
@@ -61,6 +67,22 @@ class Catalog:
             return None
         idx = self._index.get(unit_id, {})
         return (idx.get(code) if code else None) or idx.get(norm(name))
+
+    def courses_of(self, track: str) -> list[dict[str, Any]]:
+        """이름으로 찾은 트랙의 편성표. 우리 자료에 없는 트랙이면 비어 있다. 학년이 정해지지 않은 과목은 0이다."""
+        unit_id = next(
+            (u["id"] for u in self.units.values() if norm(u["name"]) == norm(track)), ""
+        )
+        rows = {id(r): r for r in self._index.get(unit_id, {}).values()}
+        return [
+            {
+                "code": r["code"],
+                "name": r["name"],
+                "type": REQUIREMENT_TYPE[r["category"]],
+                "grade": r["year"] or 0,
+            }
+            for r in rows.values()
+        ]
 
     def for_cohort(self, cohort: int) -> "Catalog":
         """그 학번의 편성표만 담은 사본.

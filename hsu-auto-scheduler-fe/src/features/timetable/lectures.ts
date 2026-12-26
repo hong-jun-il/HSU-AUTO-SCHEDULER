@@ -221,28 +221,49 @@ const TRACK_TYPES = [
 
 export type CreditPart = { label: string; credit: number };
 
+/** 트랙 이름마다의 편성표 */
+export type Curriculum = Record<
+  string,
+  { code: string | null; name: string; type: RequirementTypeEnum }[]
+>;
+
+/** 내 트랙 하나: 그 트랙의 편성표와, 이 학기에 그 트랙의 이름으로 열린 강의 */
+export type MyTrack = { curriculum: Curriculum[string]; lectures: Section[] };
+
+/** 그 트랙에서 이 과목의 이수구분을 찾는 함수. 편성표에 있으면 그것을, 없으면 강의시간표의 것을 쓴다 */
+function typesIn({ curriculum, lectures }: MyTrack) {
+  const planned = new Map<string, RequirementTypeEnum>();
+  // 두 번 올라 있으면 앞의 것을 쓴다
+  for (const { code, name, type } of [...curriculum].reverse())
+    for (const key of [code, normalize(name)]) if (key) planned.set(key, type);
+  const opened = new Map(
+    lectures.map(({ code, requirement_types }) => [code, requirement_types]),
+  );
+  return ({ code, name }: Section): RequirementTypeEnum[] => {
+    const type = planned.get(code) ?? planned.get(normalize(name));
+    return type ? [type] : (opened.get(code) ?? []);
+  };
+}
+
 /**
- * 이수구분마다의 학점. mine은 내 트랙마다의 강의로, 이수구분이 그 트랙의 것이다.
- * 같은 과목도 트랙마다 전필이거나 전선이라 내 트랙의 것으로 센다. 두 트랙에 모두 있으면
- * 전기, 전필, 전선 순서로 앞의 것 하나로만 센다. 내 트랙을 모르면 과목에 적힌 대로 "전필·전선"이라 한다.
+ * 이수구분마다의 학점. 같은 과목도 트랙마다 전필이거나 전선이라 내 트랙의 것으로 센다.
+ * 두 트랙에 모두 있으면 전기, 전필, 전선 순서로 앞의 것 하나로만 센다.
+ * 내 트랙을 모르면 과목에 적힌 대로 "전필·전선"이라 한다.
  */
 export function creditsByType(
   sections: Section[],
-  mine: Section[][],
+  tracks: MyTrack[],
 ): CreditPart[] {
-  const inMine = new Map<string, RequirementTypeEnum[]>();
-  for (const { code, requirement_types } of mine.flat())
-    inMine.set(code, [...(inMine.get(code) ?? []), ...requirement_types]);
-
+  const mine = tracks.map(typesIn);
   const parts = new Map<string, CreditPart & { rank: number }>();
   for (const section of sections) {
-    const own = inMine.get(section.code);
-    const types = [...(own ?? section.requirement_types)].sort(
+    const own = mine.flatMap((typesOf) => typesOf(section));
+    const types = [...(own.length > 0 ? own : section.requirement_types)].sort(
       (a, b) => rankOf(a) - rankOf(b),
     );
     // 내 트랙에 없는 전공은 내 전필·전선이 아니다
     const known =
-      own || mine.length === 0
+      own.length > 0 || mine.length === 0
         ? types
         : types.filter((type) => !TRACK_TYPES.includes(type));
     const label =

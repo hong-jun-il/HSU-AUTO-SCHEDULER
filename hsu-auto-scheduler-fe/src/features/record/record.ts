@@ -19,6 +19,8 @@ export type Fill = {
   /** 트랙 이름 */
   major?: string;
   names?: string[];
+  /** 선택필수교양에서, 안 들은 영역 때문에 추천으로 줄일 수 없는 학점 */
+  areas?: number;
 };
 
 /** 한 학기를 짤 때 쓰는 값 */
@@ -27,6 +29,8 @@ export type TermPlan = {
   term: number;
   max_credit: number;
   fills: Fill[];
+  /** 요건마다 부족한 학점. fills와 달리 겹쳐 센다. 예전에 불러온 이수내역에는 없다 */
+  shortages?: Fill[];
 };
 
 export type RequirementLine = {
@@ -57,6 +61,8 @@ export type Enrolled = {
 
 /** 종정시에서 불러온 이수내역. 이름과 학번은 따로 온다 (account.ts). 성적은 오지 않는다 */
 export type StudentRecord = {
+  /** 예전에 불러온 이수내역에는 없다 */
+  admission_year?: number;
   day_or_night: DayOrNightEnum.DAY | DayOrNightEnum.NIGHT;
   tracks: string[];
   /** 지금 다니는 학기 (예: 2026-2) */
@@ -117,6 +123,15 @@ export const takenBefore = (record: StudentRecord, semester: string) =>
   isNext(record, semester)
     ? record.courses
     : record.courses.filter((course) => course.semester !== record.semester);
+
+/**
+ * 편성표를 고르는 데 쓰는 입학 연도. 이수내역이 없으면 쉬지 않고 다녔다고 보고 학년으로 셈한다.
+ */
+export const admissionYearOf = (
+  record: StudentRecord | null,
+  grade: number,
+  semester: string,
+) => record?.admission_year ?? Number(semester.split("-")[0]) - grade + 1;
 
 const NO_TRACKS: string[] = [];
 

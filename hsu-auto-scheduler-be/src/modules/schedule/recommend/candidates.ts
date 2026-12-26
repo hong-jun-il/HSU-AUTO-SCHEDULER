@@ -4,15 +4,26 @@ import { RequirementTypeEnum as Type } from 'src/common/enums/requirement_type.e
 import { WeekdayEnum } from 'src/common/enums/weekday.enum';
 import { FillDto, FillKind, RecommendDto } from '../dto/recommend.dto';
 
-/** 과목이 어느 학과(트랙, 교양)의 어떤 구분으로 몇 학년에 열렸는지 */
+/** 강의시간표에서 과목이 어느 학과(트랙, 교양)의 어떤 구분으로 몇 학년에 열렸는지 */
 export interface CourseLink {
-  major_id: string;
+  major: string;
   /** 교양을 여는 곳(교양필수, 선택필수교양, 일반교양, 일반선택)인지. 사이버대 과목은 아니다 */
   general: boolean;
   type: Type;
   grade: number;
   grade_limit: number | null;
 }
+
+/** 편성표의 과목 하나 (계산 서버의 /student/curriculum) */
+export interface CurriculumCourse {
+  code: string | null;
+  name: string;
+  type: Type;
+  /** 0은 학년이 정해지지 않은 과목 */
+  grade: number;
+}
+/** 트랙 이름마다의 편성표 */
+export type Curriculum = Record<string, CurriculumCourse[]>;
 
 export interface OpenLecture {
   id: string;
@@ -38,42 +49,41 @@ export type NoResult =
   | 'MUST_CONFLICT' // 꼭 넣을 과목끼리 겹친다
   | 'NO_COURSE'; // 조건에 맞는 강의가 없다
 
+/** 과목을 넣을 수 있는 자리 (트랙 하나 또는 교양): 채울 수 있는 줄과 요건의 번호 */
+export interface Place {
+  lines: number[];
+  goals: number[];
+}
+
 export interface Candidates<T extends OpenLecture> {
   lectures: T[];
-  lines: { credit: number; weight: number }[];
-  eligible: Record<string, number[]>;
+  /** counted가 false면 채워도 졸업까지 남은 학점이 주는 것으로 치지 않는다 */
+  lines: { credit: number; counted: boolean }[];
+  goals: { credit: number; major: boolean }[];
+  places: Record<string, Place[]>;
   reason: NoResult | null;
   /** 까닭이 되는 과목의 이름 */
   names: string[];
 }
 
-/** 먼저 채울 순서. 전기·전필은 열리는 학기가 정해져 있어 가장 먼저 채운다 */
-const WEIGHT: Record<FillKind, number> = {
-  BASIC: 5,
-  REQUIRED: 5,
-  ELECTIVE: 3,
-  MAJOR: 3,
-  GENERAL_REQUIRED: 2,
-  GENERAL_SELECTIVE: 2,
-  GENERAL: 2,
-  FREE: 1,
-};
-
-const MAJOR_TYPES: Partial<Record<FillKind, Type[]>> = {
+const MAJORS = [Type.MAJOR_BASIC, Type.MAJOR_REQUIRED, Type.MAJOR_ELECTIVE];
+const GENERALS = [
+  Type.GENERAL_REQUIRED,
+  Type.REQUIRED_GENERAL_ELECTIVE,
+  Type.GENERAL_ELECTIVE,
+];
+/** 줄(요건)마다 채울 수 있는 이수구분. 자유선택은 무엇으로든 채운다 */
+const ACCEPTS: Record<FillKind, Type[] | null> = {
   BASIC: [Type.MAJOR_BASIC],
   REQUIRED: [Type.MAJOR_REQUIRED],
   ELECTIVE: [Type.MAJOR_ELECTIVE],
-  MAJOR: [Type.MAJOR_BASIC, Type.MAJOR_REQUIRED, Type.MAJOR_ELECTIVE],
-};
-const GENERAL_TYPES: Partial<Record<FillKind, Type[]>> = {
+  MAJOR: MAJORS,
+  GENERAL_REQUIRED: [Type.GENERAL_REQUIRED],
   GENERAL_SELECTIVE: [Type.REQUIRED_GENERAL_ELECTIVE],
-  GENERAL: [Type.REQUIRED_GENERAL_ELECTIVE, Type.GENERAL_ELECTIVE],
-  FREE: [
-    Type.REQUIRED_GENERAL_ELECTIVE,
-    Type.GENERAL_ELECTIVE,
-    Type.FREE_ELECTIVE,
-  ],
+  GENERAL: GENERALS,
+  FREE: null,
 };
+const OF_TRACK: FillKind[] = ['BASIC', 'REQUIRED', 'ELECTIVE', 'MAJOR'];
 
 /** 아무나 신청할 수 없는 강의의 비고. 직접 담을 수는 있지만 추천하지는 않는다 */
 const RESTRICTED = /학과신청|군사학|수준별/;
@@ -96,47 +106,120 @@ const overlaps = (
   );
 
 /** 그 학년이 들을 수 있는 과목인지. 들은 과목을 알면 놓친 아래 학년 과목도 넣는다 */
-function gradeFits(link: CourseLink, request: RecommendDto): boolean {
-  if (link.grade_limit !== null && link.grade_limit !== request.grade)
-    return false;
-  if (link.grade === 0 || link.grade === request.grade) return true;
-  return Boolean(request.taken) && link.grade < request.grade;
+const gradeFits = (grade: number, request: RecommendDto): boolean =>
+  grade === 0 ||
+  grade === request.grade ||
+  (Boolean(request.taken) && grade < request.grade);
+
+/** 과목이 들어가는 곳 하나: 내 트랙의 전공이거나, 교양이거나, 어느 것도 아니다 (type이 null) */
+interface Slot {
+  track: string | null;
+  type: Type | null;
+  grade: number;
 }
 
-function fits(lecture: OpenLecture, fill: FillDto, request: RecommendDto) {
-  const links = lecture.links.filter((link) => gradeFits(link, request));
-  const majors = MAJOR_TYPES[fill.kind];
-  if (majors)
-    return links.some(
-      (link) => link.major_id === fill.major_id && majors.includes(link.type),
-    );
+/** 편성표에서 과목코드나 이름으로 찾는 표. 두 번 올라 있으면 앞의 것을 쓴다 */
+function indexOf(courses: CurriculumCourse[]): Map<string, CurriculumCourse> {
+  const out = new Map<string, CurriculumCourse>();
+  for (const course of courses)
+    for (const key of [course.code, norm(course.name)])
+      if (key && !out.has(key)) out.set(key, course);
+  return out;
+}
 
-  const general = links.filter((link) => link.general);
-  if (fill.kind === 'GENERAL_REQUIRED') {
-    const names = (fill.names ?? []).map(norm);
-    return (
-      general.some((link) => link.type === Type.GENERAL_REQUIRED) &&
-      names.includes(norm(lecture.name))
+/**
+ * 과목이 내 졸업요건의 어디에 들어가는지. 내 트랙마다 편성표를 먼저 보고, 없으면 강의시간표의 구분을 본다.
+ * 편성표에 있는 과목이 강의시간표에는 다른 트랙의 이름으로만 열리기도 한다.
+ */
+function slotsOf(
+  lecture: OpenLecture,
+  tracks: { name: string; courses: Map<string, CurriculumCourse> }[],
+): Slot[] {
+  const majors = tracks.flatMap<Slot>(({ name, courses }) => {
+    const hit =
+      courses.get(lecture.code) ??
+      courses.get(norm(lecture.name)) ??
+      lecture.links.find(
+        (link) => norm(link.major) === norm(name) && MAJORS.includes(link.type),
+      );
+    return hit ? [{ track: name, type: hit.type, grade: hit.grade }] : [];
+  });
+  // 전공기초는 전공기초인 트랙에만 넣는다 (졸업요건 판정과 같게)
+  const basic = majors.filter((slot) => slot.type === Type.MAJOR_BASIC);
+  if (majors.length > 0) return basic.length > 0 ? basic : majors;
+  for (const type of GENERALS) {
+    const link = lecture.links.find(
+      (item) => item.general && item.type === type,
     );
+    if (link) return [{ track: null, type, grade: link.grade }];
   }
-  // 이름이 영어뿐인 교양은 영어로 하는 강의다
-  const korean = /[가-힣]/.test(lecture.name.replace(/\([^)]*\)/g, ''));
+  return [{ track: null, type: null, grade: 0 }];
+}
+
+/** 알아서 넣어도 되는 과목인지. 꼭 넣을 과목은 보지 않는다 */
+function suits(lecture: OpenLecture, slots: Slot[], request: RecommendDto) {
   if (
-    korean &&
-    !UNSUITED.test(lecture.name) &&
-    general.some((link) => GENERAL_TYPES[fill.kind]?.includes(link.type))
+    lecture.links.some(
+      (link) => link.grade_limit !== null && link.grade_limit !== request.grade,
+    ) ||
+    !slots.some((slot) => gradeFits(slot.grade, request))
   )
-    return true;
-  // 기준을 넘긴 트랙 전공도 자유선택이 된다
+    return false;
+  const { track, type } = slots[0];
+  if (track !== null) return true;
+  // 일반선택과 남의 전공은 알아서 넣지 않는다
+  if (type === null) return false;
+  if (type === Type.GENERAL_REQUIRED)
+    return request.fills.some((fill) =>
+      fill.names?.some((name) => norm(name) === norm(lecture.name)),
+    );
+  // 이름이 영어뿐인 교양은 영어로 하는 강의다
   return (
-    fill.kind === 'FREE' &&
-    links.some(
-      (link) =>
-        MAJOR_TYPES.MAJOR?.includes(link.type) &&
-        request.fills.some((other) => other.major_id === link.major_id),
-    )
+    /[가-힣]/.test(lecture.name.replace(/\([^)]*\)/g, '')) &&
+    !UNSUITED.test(lecture.name)
   );
 }
+
+/** 요건마다 부족한 학점을 받지 않았으면 채울 줄로 셈한다: 트랙의 줄을 더하면 그 트랙의 부족한 학점이다 */
+function shortagesOf(fills: FillDto[], tracks: string[]): FillDto[] {
+  const sum = (kinds: FillKind[] | null, track?: string) =>
+    fills
+      .filter(
+        (fill) =>
+          (!kinds || kinds.includes(fill.kind)) &&
+          (!track || fill.track === track),
+      )
+      .reduce((total, fill) => total + fill.credit, 0);
+  const generals: FillKind[] = [
+    'GENERAL_REQUIRED',
+    'GENERAL_SELECTIVE',
+    'GENERAL',
+  ];
+  return [
+    ...tracks.flatMap<FillDto>((track) => [
+      { kind: 'BASIC', credit: sum(['BASIC'], track), track },
+      { kind: 'REQUIRED', credit: sum(['REQUIRED'], track), track },
+      { kind: 'MAJOR', credit: sum(OF_TRACK, track), track },
+    ]),
+    { kind: 'GENERAL_REQUIRED', credit: sum(['GENERAL_REQUIRED']) },
+    { kind: 'GENERAL_SELECTIVE', credit: sum(['GENERAL_SELECTIVE']) },
+    { kind: 'GENERAL', credit: sum(generals) },
+    { kind: 'FREE', credit: sum(null) },
+  ];
+}
+
+/** 이 자리의 과목이 채울 수 있는 줄(요건)의 번호 */
+const numbersOf = (slot: Slot, items: FillDto[]): number[] =>
+  items.flatMap((item, number) => {
+    const accepts = ACCEPTS[item.kind];
+    const fits =
+      !accepts ||
+      (slot.type !== null &&
+        accepts.includes(slot.type) &&
+        (!OF_TRACK.includes(item.kind) ||
+          norm(item.track ?? '') === norm(slot.track ?? '')));
+    return fits ? [number] : [];
+  });
 
 /**
  * 여름방학에 듣는 상상더학기 분반인지. 2학기 목록에 섞여 온다.
@@ -159,20 +242,35 @@ function open(lecture: OpenLecture, request: RecommendDto): boolean {
   );
 }
 
-/** 한 학기의 강의에서 추천에 쓸 분반을 고르고, 과목마다 어느 줄을 채울 수 있는지 적는다. */
+/** 한 학기의 강의에서 추천에 쓸 분반을 고르고, 과목마다 어느 줄과 요건을 채울 수 있는지 적는다. */
 export function pickCandidates<T extends OpenLecture>(
   lectures: T[],
   request: RecommendDto,
+  curriculum: Curriculum,
 ): Candidates<T> {
-  const fills = request.fills.filter((fill) => fill.credit > 0);
-  const lines = fills.map((fill) => ({
-    credit: Math.ceil(fill.credit),
-    weight: WEIGHT[fill.kind],
+  // 안 들은 영역의 몫은 선택필수교양으로 채울 수는 있지만, 어느 영역인지 몰라 줄었다고 치지 않는다
+  const fills = request.fills
+    .flatMap(({ areas = 0, ...fill }) => [
+      { ...fill, credit: fill.credit - areas, counted: true },
+      { ...fill, credit: areas, counted: false },
+    ])
+    .filter((fill) => fill.credit > 0);
+  const lines = fills.map(({ credit, counted }) => ({
+    credit: Math.ceil(credit),
+    counted,
+  }));
+  const shortages = (
+    request.shortages ?? shortagesOf(request.fills, request.tracks)
+  ).filter((shortage) => shortage.credit > 0);
+  const goals = shortages.map(({ kind, credit }) => ({
+    credit: Math.ceil(credit),
+    major: OF_TRACK.includes(kind),
   }));
   const none = (reason: NoResult, names: string[] = []): Candidates<T> => ({
     lectures: [],
     lines,
-    eligible: {},
+    goals,
+    places: {},
     reason,
     names,
   });
@@ -222,20 +320,29 @@ export function pickCandidates<T extends OpenLecture>(
       open(lecture, request),
   );
 
-  const eligible: Record<string, number[]> = {};
+  const tracks = request.tracks.map((name) => ({
+    name,
+    courses: indexOf(curriculum[name] ?? []),
+  }));
+  const places: Record<string, Place[]> = {};
   for (const lecture of [...fixed, ...wanted, ...automatic]) {
     // 들은 과목을 꼭 넣으면 재수강이다. 새로 느는 학점이 없어 어느 줄도 채우지 않는다
-    if (lecture.code in eligible || taken(lecture)) continue;
-    const numbers = fills.flatMap((fill, i) =>
-      fits(lecture, fill, request) ? [i] : [],
-    );
-    if (numbers.length > 0) eligible[lecture.code] = numbers;
+    if (lecture.code in places || taken(lecture)) continue;
+    const slots = slotsOf(lecture, tracks);
+    if (!must.has(lecture.code) && !suits(lecture, slots, request)) continue;
+    const fitting = slots
+      .map((slot) => ({
+        lines: numbersOf(slot, fills),
+        goals: numbersOf(slot, shortages),
+      }))
+      .filter((place) => place.lines.length > 0);
+    if (fitting.length > 0) places[lecture.code] = fitting;
   }
   const picked = [
     ...fixed,
     ...wanted,
-    ...automatic.filter((lecture) => lecture.code in eligible),
+    ...automatic.filter((lecture) => lecture.code in places),
   ];
   if (picked.length === 0) return none('NO_COURSE');
-  return { lectures: picked, lines, eligible, reason: null, names: [] };
+  return { lectures: picked, lines, goals, places, reason: null, names: [] };
 }

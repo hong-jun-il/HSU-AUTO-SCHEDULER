@@ -8,7 +8,7 @@ import PageHead from "@/components/kit/PageHead";
 import Spinner from "@/components/kit/Spinner";
 import { toast } from "@/components/kit/toast";
 import { api, RecommendResult } from "../api";
-import { useHref, useMajors, useMyTimetable, useProfile } from "../hooks";
+import { useHref, useMyTimetable, useProfile } from "../hooks";
 import ProfileDialog from "../record/ProfileDialog";
 import { profileLabel, useStudentStore } from "../record/record";
 import { semesterName, Section } from "../timetable/lectures";
@@ -29,7 +29,6 @@ export default function RecommendScreen({ semester }: { semester: string }) {
   const profile = useProfile(semester);
   const record = useStudentStore((state) => state.record);
   const { sections, personals, setSections } = useMyTimetable(semester);
-  const majors = useMajors(semester);
   const options = useOptions();
   const [step, setStep] = useState<Step>({ name: "options" });
   // 추천받아 담은 강의는 다시 추천받을 때 바뀌어도 되므로 꺼 둔다
@@ -50,14 +49,12 @@ export default function RecommendScreen({ semester }: { semester: string }) {
     running.current = abort;
     setStep({ name: "finding" });
     try {
-      const list = majors.data ?? (await api.majors(semester));
       const result = await api.recommend(
         buildRequest({
           semester,
           options,
           profile,
           record,
-          majors: list,
           personals,
           mustIds: sections
             .filter((section) => !must.off.includes(section.id))

@@ -1,17 +1,18 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { WeekdayEnum } from "@/enums/weekday.enum";
-import { MajorType } from "@/types/major.type";
 import { PersonalScheduleType } from "@/types/schemas/personal_schedule.schema";
 import type { RecommendRequest } from "../api";
 import {
+  admissionYearOf,
+  Fill,
   FillKind,
   planFor,
   Profile,
   StudentRecord,
   takenBefore,
 } from "../record/record";
-import { normalize, WEEKDAYS } from "../timetable/lectures";
+import { WEEKDAYS } from "../timetable/lectures";
 
 /** 추천 조건. 이 브라우저에 남겨 두어 다음에 다시 고르지 않게 한다 */
 export type Options = {
@@ -150,7 +151,6 @@ export function buildRequest({
   options,
   profile,
   record,
-  majors,
   personals,
   mustIds,
   mustCodes,
@@ -159,29 +159,10 @@ export function buildRequest({
   options: Options;
   profile: Profile;
   record: StudentRecord | null;
-  majors: MajorType[];
   personals: PersonalScheduleType[];
   mustIds: string[];
   mustCodes: string[];
 }): RecommendRequest {
-  const ids = new Map(majors.map((item) => [normalize(item.name), item.id]));
-  const idOf = (track?: string) =>
-    track === undefined ? undefined : ids.get(normalize(track));
-  const wanted =
-    record && options.fromRecord
-      ? planFor(record, semester).fills.map((fill) => ({
-          kind: fill.kind,
-          credit: fill.credit,
-          names: fill.names,
-          track: fill.major,
-        }))
-      : manualLines(profile).map((line) => ({
-          kind: line.kind,
-          credit: options.credits[line.key] ?? line.initial,
-          names: undefined,
-          track: line.track,
-        }));
-
   return {
     semester_id: semester,
     grade: profile.grade,
@@ -189,16 +170,9 @@ export function buildRequest({
     max_credit: maxCreditOf(options, record, semester),
     daily_lecture_limit: options.daily,
     include_online: options.online,
-    fills: wanted
-      .map(({ track, ...fill }) => ({ ...fill, major_id: idOf(track), track }))
-      // 이 학기에 열리지 않은 트랙의 줄은 채울 수 없다
-      .filter((fill) => fill.credit > 0 && (!fill.track || fill.major_id))
-      .map(({ kind, credit, names, major_id }) => ({
-        kind,
-        credit,
-        ...(major_id && { major_id }),
-        ...(names && { names }),
-      })),
+    admission_year: admissionYearOf(record, profile.grade, semester),
+    tracks: profile.tracks,
+    ...wantedCredits(options, profile, record, semester),
     must_lecture_ids: mustIds,
     must_codes: mustCodes,
     taken: record
@@ -214,5 +188,28 @@ export function buildRequest({
         })),
       ),
     ],
+  };
+}
+
+/** 채울 학점: 이수내역으로 채우면 졸업요건에 부족한 만큼, 아니면 직접 정한 만큼 */
+function wantedCredits(
+  options: Options,
+  profile: Profile,
+  record: StudentRecord | null,
+  semester: string,
+): Pick<RecommendRequest, "fills" | "shortages"> {
+  if (record && options.fromRecord) {
+    const { fills, shortages } = planFor(record, semester);
+    const send = ({ major, ...fill }: Fill) => ({ ...fill, track: major });
+    return { fills: fills.map(send), shortages: shortages?.map(send) };
+  }
+  return {
+    fills: manualLines(profile)
+      .map(({ key, kind, track, initial }) => ({
+        kind,
+        credit: options.credits[key] ?? initial,
+        track,
+      }))
+      .filter((fill) => fill.credit > 0),
   };
 }

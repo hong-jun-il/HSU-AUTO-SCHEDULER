@@ -84,10 +84,35 @@ describe("학점", () => {
     ];
     // 두 트랙에 모두 있는 V2는 전기로 한 번만 센다
     const track2 = [section({ code: "V2", requirement_types: [MAJOR_BASIC] })];
-    expect(creditsByType(mine, [track1, track2])).toEqual([
+    const tracks = [track1, track2].map((lectures) => ({
+      curriculum: [],
+      lectures,
+    }));
+    expect(creditsByType(mine, tracks)).toEqual([
       { label: "전기", credit: 3 },
       { label: "전필", credit: 3 },
       { label: "일교", credit: 2 },
+      { label: "타 트랙", credit: 3 },
+    ]);
+  });
+
+  it("강의시간표의 구분보다 편성표를 먼저 본다", () => {
+    const curriculum = [
+      { code: "V1", name: "옛 이름", type: MAJOR_ELECTIVE },
+      { code: "V9", name: "알고 리즘", type: MAJOR_REQUIRED },
+    ];
+    const lectures = [
+      section({ code: "V1", requirement_types: [MAJOR_BASIC] }),
+    ];
+    const taken = [
+      section({ code: "V1" }),
+      // 다른 트랙의 이름으로 열렸지만 이름이 내 편성표에 있다
+      section({ code: "X1", name: "알고리즘" }),
+      section({ code: "X2", name: "남의 전공" }),
+    ];
+    expect(creditsByType(taken, [{ curriculum, lectures }])).toEqual([
+      { label: "전필", credit: 3 },
+      { label: "전선", credit: 3 },
       { label: "타 트랙", credit: 3 },
     ]);
   });

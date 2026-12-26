@@ -38,9 +38,17 @@ export class FillDto {
   @Max(200)
   credit: number;
 
+  /** 트랙 이름 */
   @IsOptional()
   @IsString()
-  major_id?: string | null;
+  track?: string;
+
+  /** 선택필수교양에서, 안 들은 영역 때문에 추천으로 줄일 수 없는 학점 */
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(200)
+  areas?: number;
 
   @IsOptional()
   @IsArray()
@@ -93,11 +101,32 @@ export class RecommendDto {
   @IsBoolean()
   include_online: boolean;
 
+  /** 입학 연도. 학번마다 편성표가 다르다 */
+  @IsInt()
+  @Min(1990)
+  @Max(2100)
+  admission_year: number;
+
+  /** 내 트랙의 이름. 학점을 다 채운 트랙도 넣는다 */
+  @IsArray()
+  @ArrayMaxSize(4)
+  @IsString({ each: true })
+  tracks: string[];
+
+  /** 채울 학점을 겹치지 않게 나눈 줄 */
   @IsArray()
   @ArrayMaxSize(20)
   @ValidateNested({ each: true })
   @Type(() => FillDto)
   fills: FillDto[];
+
+  /** 요건마다 부족한 학점. 줄과 달리 겹쳐 센다. 없으면 fills로 셈한다 */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => FillDto)
+  shortages?: FillDto[];
 
   /** 시간표에 담아 둔 분반을 그대로 넣는다 */
   @IsArray()
