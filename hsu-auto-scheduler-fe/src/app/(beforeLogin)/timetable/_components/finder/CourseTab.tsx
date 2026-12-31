@@ -10,7 +10,12 @@ import {
 } from "@/types/schemas/filter.schema";
 import CourseListContainer from "./course/list/CourseListContainer";
 
-export default function CourseTab() {
+type Props = {
+  // 시트가 다 열려 강의 행을 그려도 되는지
+  isListReady: boolean;
+};
+
+export default function CourseTab({ isListReady }: Props) {
   const [search, setSearch] = useState<string>("");
 
   const { control: courseFilterControl } = useFormContext<CourseFilterType>();
@@ -89,7 +94,11 @@ export default function CourseTab() {
         search={search}
         setSearch={setSearch}
       />
-      <CourseListContainer isLoading={isLoading} courses={courses} />
+      <CourseListContainer
+        isLoading={isLoading}
+        courses={courses}
+        isListReady={isListReady}
+      />
     </div>
   );
 }
