@@ -1,4 +1,5 @@
 import { CourseDBType } from "../../type/course.type";
+import { crawlerHeaders } from "./headers";
 
 type PostCourseType = {
   semesterId: string;
@@ -15,9 +16,7 @@ export default async function postCourses({
 }: PostCourseType) {
   const res = await fetch(`${process.env.BASE_URL}/crawler/save-courses`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: crawlerHeaders(),
     body: JSON.stringify({
       semesterId,
       major: {

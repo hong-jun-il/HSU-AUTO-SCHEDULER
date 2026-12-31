@@ -9,10 +9,27 @@ import { CourseType } from "@/types/schemas/course.schema";
 type Props = {
   isLoading: boolean;
   courses?: CourseType[];
+  // false 면 목록 자리만 두고 강의 행은 그리지 않는다 (시트가 열리는 중이거나 닫혀 있을 때)
+  isListReady: boolean;
 };
 
-export default function CourseListContainer({ isLoading, courses }: Props) {
+export default function CourseListContainer({
+  isLoading,
+  courses,
+  isListReady,
+}: Props) {
   const deviceType = useResponsiveContext();
+
+  if (!isListReady) {
+    return (
+      <div
+        className={clsx(
+          "h-[calc(100%-80px)] w-full",
+          "max-md:h-[calc(100%-40px)]",
+        )}
+      />
+    );
+  }
 
   // 밑의 calc 식은 courseFilters의 전체 높이(패딩, 마진, 높이 포함)를 뺀 계산식임
   // 데스크탑 기준 높이 64px, space-y-8(16px) = 80px

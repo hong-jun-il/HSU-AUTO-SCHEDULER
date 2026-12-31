@@ -5,3 +5,5 @@ source /sql/ddl_v2/04_create_course_table.sql;
 source /sql/ddl_v2/05_create_major_course_table.sql;
 source /sql/ddl_v2/06_lecture_table.sql;
 source /sql/ddl_v2/07_offline_schedule_table.sql;
+source /sql/ddl_v2/08_student_table.sql;
+source /sql/ddl_v2/09_timetable_table.sql;

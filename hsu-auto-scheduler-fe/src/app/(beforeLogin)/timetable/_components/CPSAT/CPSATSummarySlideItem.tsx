@@ -120,6 +120,10 @@ export default function CPSATSummarySlideItem({ result }: Props) {
                 return `${day} ${startTimeString}~${endTimeString}`;
               });
 
+            // 과목과 수업 시간이 같아서 이 분반 대신 골라도 시간표가 그대로인 분반들
+            const sameTimeSections =
+              result.same_time_sections?.[selectedCourse.id] ?? [];
+
             return (
               <li
                 key={selectedCourse.id}
@@ -127,7 +131,7 @@ export default function CPSATSummarySlideItem({ result }: Props) {
                   "border-border-hsu-100 rounded-xl border",
                   "bg-white px-10 py-5",
                   "font-bold",
-                  "flex items-center gap-3",
+                  "flex flex-wrap items-center gap-3",
                   "max-sm:flex-col max-sm:items-start max-sm:justify-center",
                 )}
               >
@@ -165,6 +169,23 @@ export default function CPSATSummarySlideItem({ result }: Props) {
                     </span>
                   ))}
                 </p>
+
+                {sameTimeSections.length > 0 && (
+                  <p
+                    className={clsx(
+                      "text-course-info-text-base-gray basis-full font-normal",
+                      "max-sm:text-xxs text-xs",
+                    )}
+                  >
+                    같은 시간 다른 분반:{" "}
+                    {sameTimeSections
+                      .map(
+                        (sameTimeSection) =>
+                          `${sameTimeSection.section}분반(${sameTimeSection.professors})`,
+                      )
+                      .join(", ")}
+                  </p>
+                )}
               </li>
             );
           })}

@@ -3,9 +3,12 @@
   "private": true,
   "description": "종정시 시간표 수집·변환·전송",
   "scripts": {
+    "sync": "ts-node -r dotenv/config scripts/sync.ts",
     "scrape": "ts-node -r dotenv/config scripts/scrape.ts",
     "send": "ts-node -r dotenv/config scripts/send.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --outDir dist",
+    "test": "node --test -r ts-node/register test/*.test.ts"
   },
   "dependencies": {
     "dotenv": "^17.2.1"

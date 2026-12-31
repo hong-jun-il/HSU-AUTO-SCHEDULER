@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { CrawlerController } from './crawler.controller';
 import { CrawlerService } from './services/crawler.service';
 import { PersistenceService } from './services/persistence.service';
+import { SyncService } from './services/sync.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { SemesterEntity } from 'src/common/entities/01_semester.entity';
 import { MajorEntity } from 'src/common/entities/02_major.entity';
@@ -26,6 +27,6 @@ import { LoggerModule } from '../logger/logger.module';
     LoggerModule,
   ],
   controllers: [CrawlerController],
-  providers: [CrawlerService, PersistenceService],
+  providers: [CrawlerService, PersistenceService, SyncService],
 })
 export class CrawlerModule {}

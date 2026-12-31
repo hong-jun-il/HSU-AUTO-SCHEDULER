@@ -6,6 +6,7 @@ import { ConfigModule } from '@nestjs/config';
 import { AllExceptionFilter } from './common/filters/all-exception.filter';
 import { ResponseInterceptor } from './common/interceptors/response.interceptors';
 import { ScheduleModule } from './modules/schedule/schedule.module';
+import { StudentModule } from './modules/student/student.module';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { dataSourceOptions } from 'db/datasource';
@@ -17,6 +18,7 @@ import { dataSourceOptions } from 'db/datasource';
     LoggerModule,
     TypeOrmModule.forRoot(dataSourceOptions),
     ScheduleModule,
+    StudentModule,
     ThrottlerModule.forRoot([
       {
         name: 'short',

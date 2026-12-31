@@ -1,0 +1,8 @@
+/* 앱 globals.css 는 html/body 를 꽉 잠근다(overflow:hidden, min-width:100dvw, max-height:100dvh).
+   스토리북 캔버스에서는 컴포넌트가 잘리므로 그 부분만 푼다. font-size:62.5% 기준은 그대로 유지. */
+html,
+body {
+  overflow: auto !important;
+  max-height: none !important;
+  min-width: 0 !important;
+}

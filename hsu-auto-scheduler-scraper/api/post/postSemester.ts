@@ -1,5 +1,6 @@
 import { ResponseType } from "../../type/response.type";
 import { SemesterType } from "../../type/semester.type";
+import { crawlerHeaders } from "./headers";
 
 export async function postSemester({
   year,
@@ -7,9 +8,7 @@ export async function postSemester({
 }: SemesterType): Promise<ResponseType<SemesterType & { id: string }>> {
   const res = await fetch(`${process.env.BASE_URL}/crawler/save-semester`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: crawlerHeaders(),
     body: JSON.stringify({
       year,
       term,

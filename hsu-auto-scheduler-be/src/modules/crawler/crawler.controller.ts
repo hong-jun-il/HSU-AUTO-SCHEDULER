@@ -1,12 +1,26 @@
-import { Controller, Post, Body } from '@nestjs/common';
+import { Controller, Post, Body, HttpCode, UseGuards } from '@nestjs/common';
 import { SemesterDto } from 'src/common/dto/semester.dto';
 import { MajorDto } from 'src/common/dto/major.dto';
 import { CrawlerService } from './services/crawler.service';
 import { CourseDto } from 'src/common/dto/course.dto';
+import { CrawlerGuard } from './crawler.guard';
+import { SyncSemesterDto } from './dto/sync-semester.dto';
+import { SyncService } from './services/sync.service';
 
+@UseGuards(CrawlerGuard)
 @Controller('crawler')
 export class CrawlerController {
-  constructor(private readonly crawlerService: CrawlerService) {}
+  constructor(
+    private readonly crawlerService: CrawlerService,
+    private readonly syncService: SyncService,
+  ) {}
+
+  // 한 학기를 학교 시간표와 똑같이 맞춘다 (매일 도는 수집기가 부른다)
+  @Post('sync-semester')
+  @HttpCode(200)
+  syncSemester(@Body() dto: SyncSemesterDto) {
+    return this.syncService.sync(dto);
+  }
 
   // 학기 저장(학기 테이블)
   @Post('save-semester')
