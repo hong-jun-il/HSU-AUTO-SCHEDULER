@@ -27,6 +27,14 @@ def curriculum(admission_year: int, tracks: Annotated[list[str], Query(max_lengt
     return {track: catalog.courses_of(track) for track in tracks}
 
 
+@router.get("/requirements")
+def requirements(
+    admission_year: int, tracks: Annotated[list[str], Query(max_length=4)] = []
+):
+    """그 학번과 트랙들의 졸업요건: 꼭 들어야 하는 과목과 졸업 인증 기준."""
+    return get_catalog().requirements(admission_year, tracks)
+
+
 @router.post("/import")
 def import_record(body: ImportRequest):
     catalog = get_catalog()

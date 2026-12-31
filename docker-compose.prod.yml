@@ -33,6 +33,8 @@ services:
       - ./sql/ddl_v2/08_student_table.sql:/docker-entrypoint-initdb.d/z08_student.sql
       - ./sql/ddl_v2/09_timetable_table.sql:/docker-entrypoint-initdb.d/z09_timetable.sql
       - ./sql/ddl_v2/10_major_course_by_semester.sql:/docker-entrypoint-initdb.d/z10_major_course.sql
+      - ./sql/ddl_v2/11_graduation_table.sql:/docker-entrypoint-initdb.d/z11_graduation.sql
+      - ./sql/ddl_v2/12_graduation_data.sql:/docker-entrypoint-initdb.d/z12_graduation_data.sql
 
       # SQL 파일 접근용
       - ./sql:/sql
@@ -52,6 +54,13 @@ services:
       dockerfile: dockerfile.prod
     networks:
       - private
+    # 졸업요건 자료(graduation_ 표)를 읽는다
+    environment:
+      DB_HOST: ${DB_HOST}
+      DB_PORT: ${DB_PORT}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_DATABASE: ${DB_DATABASE}
   nestjs:
     build:
       context: ./hsu-auto-scheduler-be

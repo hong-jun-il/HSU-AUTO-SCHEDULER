@@ -104,7 +104,11 @@ def check(
                         shared = True
                 if shared:
                     basic.update(short=0, met=True)
-            required = _line(_sum(by["전필"], "done"), _sum(by["전필"], "in_progress"), part["required"])
+            # 창의융합대학의 학과는 전공필수 기준이 다르다
+            need_required = part.get("required_by_track", {}).get(
+                catalog.unit_name(unit_id), part["required"]
+            )
+            required = _line(_sum(by["전필"], "done"), _sum(by["전필"], "in_progress"), need_required)
             subtotal = _line(_sum(mine, "done"), _sum(mine, "in_progress"), part["subtotal"])
             need = max(subtotal["short"], basic["short"] + required["short"])
             major_need += need
@@ -143,6 +147,10 @@ def check(
                 "earned": len(areas),
                 "required": lib_rule["areas"],
                 "names": areas,
+                # 지금 듣는 과목은 어느 영역인지 화면에 없다. 안 들은 영역일 수 있는 과목의 수다
+                "unknown": sum(
+                    c.state == "in_progress" and not c.liberal_area for c in grp["selective"]
+                ),
                 "met": area_short == 0,
             },
             "total": total_l,

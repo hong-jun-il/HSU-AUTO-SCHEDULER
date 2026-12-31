@@ -9,7 +9,9 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.student import portal
 from app.student.catalog import get_catalog
-from app.student.record import build_profile, build_record
+from app.student.graduation import check
+from app.student.models import Program, TakenCourse
+from app.student.record import build_profile, build_record, fills
 from test_portal import _client, _published, _student, page
 
 
@@ -81,12 +83,85 @@ def test_요건마다_부족한_학점은_겹쳐_센다(student):
     assert record["admission_year"] == 2021
 
 
+def test_선택필수는_영역까지_채워야_채운_것이고_수강_중인_과목도_센다(student):
+    def selective(*areas, state="done"):
+        courses = [
+            TakenCourse(code=None, name=f"교양{i}", credits=5, category="선필교", liberal_group="selective", liberal_area=area, taken_year=2021, taken_term=1, state="done" if area else state)
+            for i, area in enumerate(areas)
+        ]
+        record = build_record(student.model_copy(update={"courses": courses}), get_catalog())
+        line = next(line for line in record["graduation"]["lines"] if line["key"] == "general")
+        return next(part for part in line["parts"] if part["name"] == "선택필수")
+
+    one, two, three = get_catalog().rules["liberal_areas"][:3]
+    # 21학번은 3개 영역에서 7학점
+    assert selective(one, two)["earned"] == 10 and not selective(one, two)["met"]
+    assert selective(one, two, three)["met"]
+    # 지금 듣는 과목의 영역은 알 수 없어, 안 들은 영역일 수 있다고 본다
+    assert selective(one, two, None, state="in_progress")["met"]
+
+
 def test_학번에_맞는_편성표를_트랙마다_준다():
     params = {"admission_year": 2023, "tracks": ["웹공학 트랙", "없는트랙"]}
     body = TestClient(app).get("/student/curriculum", params=params).json()
     assert body["없는트랙"] == []
     course = next(c for c in body["웹공학 트랙"] if c["name"] == "웹프로그래밍")
     assert course["type"] in ("MAJOR_REQUIRED", "MAJOR_ELECTIVE") and course["grade"] == 2
+
+
+def test_졸업요건은_꼭_들을_과목과_졸업_인증을_알려_준다():
+    def ask(year, *tracks):
+        params = {"admission_year": year, "tracks": tracks}
+        return TestClient(app).get("/student/requirements", params=params).json()
+
+    body = ask(2024, "웹공학트랙", "없는트랙")
+    assert (body["points"], body["min_gpa"]) == (800, 2.0)
+    assert body["general"]["areas"] == 4 and len(body["general"]["courses"]) == 5
+    web = body["tracks"]["웹공학트랙"]
+    assert len(web["required"]) == 6 and len(web["basic"]) == 1
+    assert web["certification"]["min"] == 1
+    # 1·2학기에 다 열리는 과목은 한 번만, 학년과 학기 순서로 준다
+    assert web["basic"][0]["slots"] == [{"grade": 1, "term": 1}, {"grade": 1, "term": 2}]
+    slots = [(c["slots"][0]["grade"], c["slots"][0]["term"]) for c in web["required"]]
+    assert slots == sorted(slots) and all(term for _, term in slots)
+    assert body["tracks"]["없는트랙"] == {"basic": [], "required": [], "certification": None}
+    # 트랙을 아직 정하지 않은 학생
+    assert ask(2025)["tracks"] == {}
+    # 16학번 이전은 교양 기준을 모른다
+    assert ask(2016, "웹공학트랙")["general"] is None
+    # IPP에 참여하는 학생만 듣는 과목은 넣지 않는다
+    catalog = get_catalog()
+    names = [unit["name"] for unit in catalog.units.values()]
+    tracks = catalog.requirements(2024, names)["tracks"].values()
+    assert not any("(IPP)" in c["name"] for t in tracks for c in t["required"])
+
+
+def test_대신_인정되는_과목을_들었으면_그_교양필수는_추천하지_않는다(student):
+    def names(*taken):
+        courses = [
+            TakenCourse(code=None, name=n, credits=2, category="교필", liberal_group="basic", taken_year=2021, taken_term=1)
+            for n in taken
+        ]
+        lines = fills(student, get_catalog(), courses)
+        return next(f["names"] for f in lines if f["kind"] == "GENERAL_REQUIRED")
+
+    assert student.cohort == 2021
+    assert {"사고와 표현", "AI와 SW 기초"} <= set(names())
+    left = names("사고와 표현 (읽기와 쓰기)", "문제해결을 위한 코딩 첫 걸음")
+    assert not {"사고와 표현", "AI와 SW 기초"} & set(left)
+
+
+def test_창의융합대학의_학과는_전공필수가_21학점이다(student):
+    catalog = get_catalog()
+    units = {unit["name"]: uid for uid, unit in catalog.units.items()}
+
+    def required(name, kind):
+        program = Program(type=kind, track1=units[name], status="confirmed")
+        return check(student, catalog, program)["tracks"][0]["required"]["required"]
+
+    assert required("AI응용학과", "intensive") == 21
+    assert required("동양화전공", "intensive") == 15
+    assert required("AI응용학과", "conv2") == 15
 
 
 def test_수강신청한_분반을_그대로_돌려준다(student):

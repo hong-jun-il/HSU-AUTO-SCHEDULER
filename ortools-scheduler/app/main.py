@@ -5,6 +5,7 @@ from app.schemas.common.CP_SAT_request_schema import CPSATRequestSchema
 from app.schemas.recommend_schema import RecommendRequestSchema
 from app.services.CP_SAT import HSU_AUTO_SCHEDULER_CP_SAT
 from app.services.recommend import recommend
+from app.student.catalog import CatalogUnavailable
 from app.student.router import router as student_router
 
 app = FastAPI()
@@ -20,6 +21,11 @@ async def invalid_request(_: Request, error: RequestValidationError):
             "detail": [{"loc": e["loc"], "msg": e["msg"]} for e in error.errors()]
         },
     )
+
+
+@app.exception_handler(CatalogUnavailable)
+async def catalog_unavailable(_: Request, __: CatalogUnavailable):
+    return JSONResponse(status_code=503, content={"detail": "CATALOG_UNAVAILABLE"})
 
 
 @app.post("/cp-sat")

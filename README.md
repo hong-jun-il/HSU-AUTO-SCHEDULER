@@ -71,6 +71,20 @@ Velog: https://velog.io/@grt1022rt/hsu-auto-scheduler-prologue
 1. `sql/ddl_v2/08_student_table.sql`
 2. `sql/ddl_v2/09_timetable_table.sql`
 3. `sql/ddl_v2/10_major_course_by_semester.sql` (이수구분을 학기별로 나눔. 먼저 DB를 백업하세요)
+4. `sql/ddl_v2/11_graduation_table.sql` (졸업요건 표)
+5. `sql/ddl_v2/12_graduation_data.sql` (졸업요건의 첫 값)
+
+## 🎓 졸업요건 자료 고치기
+
+졸업요건은 MySQL의 표 세 개에 있습니다. 고치면 1분 안에 바뀌고, 배포하지 않아도 됩니다. 잘못 적어 읽지 못하면 마지막으로 읽은 값을 쓰고 계산 서버 로그에 까닭을 남깁니다. 그대로 서버를 다시 켜면 읽어 둔 값이 없어 졸업요건과 이수내역 불러오기가 멈추니, 고친 뒤에는 로그를 확인하세요.
+
+| 표 | 무엇을 |
+| --- | --- |
+| `graduation_course` | 트랙마다의 편성표 (이수구분, 듣는 학년·학기, 적용 학번) |
+| `graduation_certification` | 트랙마다의 졸업 인증 기준 |
+| `graduation_rule` | 졸업학점·포인트·평점, 이수 유형별 전공 학점, 학번별 교양 기준 |
+
+이미 이수내역을 불러온 학생의 남은 학점은 다시 불러와야 바뀝니다. 트랙을 새로 만들 때는 `ortools-scheduler/app/student/data/units.json`에도 이름을 넣고 배포해야 합니다.
 
 ## 🤝 Commit Convention
 

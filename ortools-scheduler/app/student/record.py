@@ -5,7 +5,7 @@
 
 from typing import Any
 
-from app.student.catalog import Catalog
+from app.student.catalog import Catalog, norm
 from app.student.graduation import check, gpa
 from app.student.models import Student, TakenCourse
 
@@ -64,8 +64,10 @@ def term_cap(student: Student, catalog: Catalog, index: int) -> int:
     return base + int(honor["credits"])
 
 
-def _basic_names(student: Student, catalog: Catalog) -> list[str]:
-    """추천해도 되는 교양필수 과목. 과목이 정해진 학번(24학번 이후)만 있다.
+def _basic_names(
+    student: Student, catalog: Catalog, courses: list[TakenCourse]
+) -> list[str]:
+    """추천해도 되는 교양필수 과목. 대신 인정되는 과목을 들었으면 뺀다.
 
     그해 신입생의 교양필수는 학교가 반을 배정하므로 추천하지 않는다.
     """
@@ -79,9 +81,11 @@ def _basic_names(student: Student, catalog: Catalog) -> list[str]:
     undeclared = (
         catalog.admission_units[student.admission_unit_id]["kind"] == "undeclared"
     )
+    taken = {norm(c.name) for c in courses}
     return [
         (undeclared and c.get("undeclared_alt")) or c["name"]
         for c in rule.get("basic_courses", [])
+        if not taken & {norm(name) for name in c.get("alternatives", [])}
     ]
 
 
@@ -139,7 +143,7 @@ def fills(
         # 열린 강의가 어느 영역인지는 자료에 없다. 안 들은 영역의 몫(areas)은 추천으로 줄었다고 볼 수 없다
         areas = _missing_areas(liberal)
         selective = max(liberal["selective"]["short"], areas)
-        add("GENERAL_REQUIRED", basic, names=_basic_names(student, catalog))
+        add("GENERAL_REQUIRED", basic, names=_basic_names(student, catalog, courses))
         add("GENERAL_SELECTIVE", selective, areas=areas)
         add("GENERAL", liberal["total"]["short"] - basic - selective)
     add("FREE", result["free_credits_needed"])
@@ -179,12 +183,19 @@ def _graduation(result: dict[str, Any]) -> dict[str, Any]:
     ]
     liberal = result["liberal"]
     if liberal:
+        areas = liberal["areas"]
+        # 학점을 채웠어도 들은 영역이 모자라면 채운 것이 아니다
+        selective = {
+            **liberal["selective"],
+            "met": liberal["selective"]["met"]
+            and areas["earned"] + areas["unknown"] >= areas["required"],
+        }
         lines.append(
             line(
                 "general",
                 "교양",
                 liberal["total"],
-                [("교필", liberal["basic"]), ("선택필수", liberal["selective"])],
+                [("교필", liberal["basic"]), ("선택필수", selective)],
             )
         )
     total = result["total"]
