@@ -14,6 +14,7 @@ import {
   RequirementTypeEnum,
   RequirementTypeKorMap,
 } from "@/enums/requirement_type.enum";
+import { WeekdayEnum, WeekdayKorMap } from "@/enums/weekday.enum";
 import useProgressiveList from "@/hooks/common/useProgressiveList";
 import { MajorType } from "@/types/major.type";
 import { cn } from "@/utils/cn";
@@ -30,12 +31,16 @@ import {
   findMajors,
   groupCourses,
   normalize,
+  onDays,
   Section,
+  WEEKDAYS,
 } from "../lectures";
 import SectionRows, { blockOf } from "./SectionRows";
 
-type Menu = "major" | "grade" | "type";
+type Menu = "major" | "grade" | "type" | "day";
 const GRADES = [1, 2, 3, 4];
+/** 일요일에는 수업이 없다 */
+const CLASS_DAYS = WEEKDAYS.filter((day) => day !== WeekdayEnum.SUN);
 
 /** 펼쳤을 때 먼저 골라 둘 분반: 담은 분반, 없으면 고를 수 있는 첫 분반 */
 const firstPick = (
@@ -86,6 +91,7 @@ export default function FindPanel({
   const grade =
     pickedGrade === undefined ? (profile?.grade ?? null) : pickedGrade;
   const [type, setType] = useState<RequirementTypeEnum | null>(null);
+  const [days, setDays] = useState<WeekdayEnum[]>([]);
   const [text, setText] = useState("");
   const [menu, setMenu] = useState<Menu | null>(null);
   const [open, setOpen] = useState<{ code: string; id: string | null } | null>(
@@ -110,7 +116,7 @@ export default function FindPanel({
   const word = useDeferredValue(normalize(text));
   const shown = useMemo(
     () =>
-      courses.filter(
+      onDays(courses, days).filter(
         (course) =>
           (grade === null ||
             course.grades.includes(0) ||
@@ -123,7 +129,7 @@ export default function FindPanel({
               normalize(section.professors).includes(word),
             )),
       ),
-    [courses, grade, type, word],
+    [courses, days, grade, type, word],
   );
   const drawn = useProgressiveList(shown, 30, 60) ?? [];
 
@@ -185,6 +191,14 @@ export default function FindPanel({
     setOpen(null);
     onPreview([]);
   };
+  // 요일은 여럿을 고를 수 있어서 메뉴를 닫지 않는다
+  const toggleDay = (day: WeekdayEnum) => {
+    setDays(
+      CLASS_DAYS.filter((item) => days.includes(item) !== (item === day)),
+    );
+    setOpen(null);
+    onPreview([]);
+  };
   const pickMajor = (id: string | null) => {
     setMajor(id);
     // 다른 트랙에는 없는 구분일 수 있다. 전체에는 모든 구분이 있다
@@ -235,6 +249,13 @@ export default function FindPanel({
           type === null ? "구분" : RequirementTypeKorMap[type],
           type === null ? null : () => setType(null),
         )}
+        {chip(
+          "day",
+          days.length === 0
+            ? "요일"
+            : days.map((day) => WeekdayKorMap[day]).join("·"),
+          days.length === 0 ? null : () => setDays([]),
+        )}
       </div>
       <div
         ref={list}
@@ -260,8 +281,13 @@ export default function FindPanel({
         {drawn.map((course) => {
           const isOpen = open?.code === course.code;
           const added = mySections.find((item) => item.code === course.code);
+          // 담은 분반은 고른 요일이 아니어도 보여서 빼거나 바꿀 수 있게 한다
+          const sections =
+            added && !course.sections.some((item) => item.id === added.id)
+              ? [added, ...course.sections]
+              : course.sections;
           const pick = isOpen
-            ? course.sections.find((section) => section.id === open.id)
+            ? sections.find((section) => section.id === open.id)
             : undefined;
           return (
             <div
@@ -279,7 +305,7 @@ export default function FindPanel({
                 <div className="pb-[12px]">
                   <SectionRows
                     name={course.name}
-                    sections={course.sections}
+                    sections={sections}
                     selected={open.id}
                     busy={busy}
                     mine={mine}
@@ -372,6 +398,7 @@ export default function FindPanel({
                 onChange={(value) => choose(() => setType(value))()}
               />
             )}
+            {menu === "day" && <DayMenu value={days} onToggle={toggleDay} />}
           </div>
         </>
       )}
@@ -521,6 +548,38 @@ function Options<T>({
           )}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** 수업이 있는 요일. 여럿을 고르면 그 가운데 하루라도 수업이 있는 강의를 찾는다 */
+function DayMenu({
+  value,
+  onToggle,
+}: {
+  value: WeekdayEnum[];
+  onToggle: (day: WeekdayEnum) => void;
+}) {
+  return (
+    <div role="group" aria-label="요일" className="flex gap-[4px]">
+      {CLASS_DAYS.map((day) => {
+        const on = value.includes(day);
+        return (
+          <button
+            key={day}
+            type="button"
+            aria-pressed={on}
+            aria-label={`${WeekdayKorMap[day]}요일`}
+            onClick={() => onToggle(day)}
+            className={cn(
+              "press h-[44px] min-w-0 flex-1 rounded-[10px] text-[14.5px] font-bold",
+              on ? "bg-primary text-white" : "bg-surface text-body",
+            )}
+          >
+            {WeekdayKorMap[day]}
+          </button>
+        );
+      })}
     </div>
   );
 }

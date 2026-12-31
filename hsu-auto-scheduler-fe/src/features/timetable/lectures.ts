@@ -167,6 +167,22 @@ export function groupCourses(sections: Section[], byType: boolean): Course[] {
   );
 }
 
+/**
+ * 고른 요일 가운데 하루라도 수업이 있는 분반만 남긴다. 남는 분반이 없는 과목은 뺀다.
+ * 시험 시간은 매주 있는 수업이 아니라서 세지 않는다.
+ */
+export function onDays(courses: Course[], days: WeekdayEnum[]): Course[] {
+  if (days.length === 0) return courses;
+  return courses.flatMap((course) => {
+    const sections = course.sections.filter((section) =>
+      section.offline_schedules.some(
+        (time) => !isExam(time) && days.includes(time.day),
+      ),
+    );
+    return sections.length > 0 ? { ...course, sections } : [];
+  });
+}
+
 /** "전선 · 3학점 · V020009" */
 export const courseMeta = (course: Course) =>
   [

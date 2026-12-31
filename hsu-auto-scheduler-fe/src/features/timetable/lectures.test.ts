@@ -12,6 +12,7 @@ import {
   inSummer,
   isUntimed,
   lockedBy,
+  onDays,
   Section,
   sessions,
   timeLine,
@@ -194,5 +195,47 @@ describe("분반", () => {
       "B",
       "7",
     ]);
+  });
+});
+
+describe("요일로 찾기", () => {
+  const exam = { ...time(WeekdayEnum.WED, 10, 12), place: "시험시간" };
+  const courses = groupCourses(
+    [
+      section({
+        id: "a",
+        section: "A",
+        offline_schedules: [time(WeekdayEnum.MON, 9, 12)],
+      }),
+      section({
+        id: "b",
+        section: "B",
+        offline_schedules: [
+          time(WeekdayEnum.TUE, 9, 10),
+          time(WeekdayEnum.THU, 9, 10),
+        ],
+      }),
+      section({ id: "c", code: "V2", offline_schedules: [exam] }),
+      section({ id: "d", code: "V3", offline_schedules: [] }),
+    ],
+    false,
+  );
+  const idsOn = (...days: WeekdayEnum[]) =>
+    onDays(courses, days).flatMap((course) =>
+      course.sections.map((item) => item.id),
+    );
+
+  it("고른 요일에 수업이 있는 분반만 남긴다", () => {
+    expect(idsOn(WeekdayEnum.MON)).toEqual(["a"]);
+    expect(idsOn(WeekdayEnum.MON, WeekdayEnum.THU)).toEqual(["a", "b"]);
+    expect(idsOn(WeekdayEnum.FRI)).toEqual([]);
+  });
+
+  it("시험 시간만 있는 요일은 수업으로 치지 않는다", () => {
+    expect(idsOn(WeekdayEnum.WED)).toEqual([]);
+  });
+
+  it("요일을 고르지 않으면 모두 남긴다", () => {
+    expect(onDays(courses, [])).toBe(courses);
   });
 });
