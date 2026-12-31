@@ -45,6 +45,23 @@ def test_최대_학점이_모자라면_전공부터_채운다():
     assert codes_of(solutions[0]) == {"C", "D"}
 
 
+def test_교양필수는_전공선택보다_먼저_채운다():
+    # 줄 0은 전공필수, 1은 전공선택, 2는 교양필수, 3은 선택필수교양
+    courses = [make_course(str(i), code, at(i)) for i, code in enumerate("RENS")]
+    fits = dict(R=[0], E=[1], N=[2], S=[3])
+    goals = [
+        dict(credit=3, major=True, required=True),
+        dict(credit=3, major=True),
+        dict(credit=3, major=False, required=True),
+        dict(credit=3, major=False),
+    ]
+    pick = lambda credit: codes_of(  # noqa: E731
+        run(courses, [3] * 4, fits, goals=goals, max_credit=credit)[0]
+    )
+    assert pick(6) == {"R", "N"}
+    assert pick(9) == {"R", "N", "E"}
+
+
 def test_과목_하나로_두_줄을_채우지_않는다():
     courses = [make_course("1", "A", at(0)), make_course("2", "B", at(1))]
     solutions = run(courses, [3, 3], dict(A=[0, 1], B=[1]))

@@ -42,14 +42,15 @@ def _major_codes(request: RecommendRequestSchema) -> set[str]:
 
 # 채운 학점으로 점수 식을 만드는 함수. 클수록 좋다
 #   1. 졸업까지 남은 학점(줄)을 많이 줄일수록
-#   2. 전공의 부족한 요건(전공기초, 전공필수, 트랙 학점)을 많이 메울수록
-#      전공은 열리는 학기가 정해져 있어 교양보다 먼저 채운다. 전공기초와 전공필수는 제 요건과 트랙 학점을
-#      함께 메워 두 번 세므로 전공선택보다 앞선다
-#   3. 교양의 부족한 요건과 졸업학점을 많이 메울수록
-#   4. 어느 줄에도 들지 않고 버려지는 학점이 적을수록
-#   5. 전학년 전공이 적을수록 (인턴십이나 융합 프로젝트처럼 따로 뽑는 수업이 많다)
-#   6. 온라인 강의가 많을수록
-# 1~3은 coursefit의 시간표 추천과 같은 순위다
+#   2. 정해진 과목으로만 채우는 요건(전공기초, 전공필수, 교양필수)을 많이 메울수록
+#      다른 과목으로 대신할 수 없어 빠뜨리면 졸업하지 못한다
+#   3. 트랙의 부족한 학점을 많이 메울수록. 전공은 열리는 학기가 정해져 있어 교양보다 먼저 채운다
+#      전공기초와 전공필수는 트랙 학점도 함께 메워, 자리가 모자라면 교양필수보다 앞선다
+#   4. 교양의 부족한 요건과 졸업학점을 많이 메울수록
+#   5. 어느 줄에도 들지 않고 버려지는 학점이 적을수록
+#   6. 전학년 전공이 적을수록 (인턴십이나 융합 프로젝트처럼 따로 뽑는 수업이 많다)
+#   7. 온라인 강의가 많을수록
+# coursefit의 시간표 추천에는 2가 없어서, 교양필수가 전공선택보다 뒤에 온다
 # 위 순위가 아래 순위에 뒤집히지 않게, 아래 순위들이 낼 수 있는 값의 합보다 크게 가중치를 잡는다
 def get_fill_score(
     model: cp_model.CpModel,
@@ -98,14 +99,15 @@ def get_fill_score(
 
     # 요건 하나는 부족한 만큼까지만 센다. 최대 학점보다 많이 메울 수는 없다
     cap = request.max_credit
-    met = {True: [], False: []}
-    top = {True: 0, False: 0}
+    met = {"required": [], "major": [], "general": []}
+    top = {"required": 0, "major": 0, "general": 0}
     for number, goal in enumerate(request.goals):
         limit = min(goal.credit, cap)
         var = model.NewIntVar(0, limit, f"goal{number}")
         model.Add(var <= sum(into_goal[number]))
-        met[goal.major].append(var)
-        top[goal.major] += limit
+        tier = "required" if goal.required else "major" if goal.major else "general"
+        met[tier].append(var)
+        top[tier] += limit
 
     used = sum(sum(into_line[number]) for number in range(len(request.lines)))
     filled = sum(
@@ -129,13 +131,15 @@ def get_fill_score(
     all_grade_weight = cap + 1
     waste_weight = all_grade_weight * cap + cap + 1
     rest_weight = waste_weight * (cap + 1)
-    major_weight = rest_weight * (top[False] + 1)
-    fill_weight = major_weight * (top[True] + 1)
+    major_weight = rest_weight * (top["general"] + 1)
+    required_weight = major_weight * (top["major"] + 1)
+    fill_weight = required_weight * (top["required"] + 1)
 
     return (
         fill_weight * filled
-        + major_weight * sum(met[True])
-        + rest_weight * sum(met[False])
+        + required_weight * sum(met["required"])
+        + major_weight * sum(met["major"])
+        + rest_weight * sum(met["general"])
         - waste_weight * (total - used)
         - all_grade_weight * all_grade
         + online

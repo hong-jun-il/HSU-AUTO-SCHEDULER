@@ -17,6 +17,10 @@ class GoalSchema(BaseModel):
 
     credit: int = Field(..., description="부족한 학점", gt=0)
     major: bool = Field(..., description="전공의 요건인지. 전공을 교양보다 먼저 채운다")
+    required: bool = Field(
+        False,
+        description="정해진 과목으로만 채우는 요건인지 (전공기초, 전공필수, 교양필수). 가장 먼저 채운다",
+    )
 
 
 class PlaceSchema(BaseModel):

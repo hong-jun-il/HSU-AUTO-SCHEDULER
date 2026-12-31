@@ -60,7 +60,8 @@ export interface Candidates<T extends OpenLecture> {
   lectures: T[];
   /** counted가 false면 채워도 졸업까지 남은 학점이 주는 것으로 치지 않는다 */
   lines: { credit: number; counted: boolean }[];
-  goals: { credit: number; major: boolean }[];
+  /** required는 정해진 과목으로만 채우는 요건이다. 가장 먼저 채운다 */
+  goals: { credit: number; major: boolean; required: boolean }[];
   places: Record<string, Place[]>;
   reason: NoResult | null;
   /** 까닭이 되는 과목의 이름 */
@@ -85,6 +86,8 @@ const ACCEPTS: Record<FillKind, Type[] | null> = {
   FREE: null,
 };
 const OF_TRACK: FillKind[] = ['BASIC', 'REQUIRED', 'ELECTIVE', 'MAJOR'];
+/** 다른 과목으로 대신할 수 없는 요건 */
+const FIXED: FillKind[] = ['BASIC', 'REQUIRED', 'GENERAL_REQUIRED'];
 
 /** 아무나 신청할 수 없는 강의의 비고. 직접 담을 수는 있지만 추천하지는 않는다 */
 const RESTRICTED = /학과신청|군사학|수준별/;
@@ -272,6 +275,7 @@ export function pickCandidates<T extends OpenLecture>(
   const goals = shortages.map(({ kind, credit }) => ({
     credit: Math.ceil(credit),
     major: OF_TRACK.includes(kind),
+    required: FIXED.includes(kind),
   }));
   const none = (reason: NoResult, names: string[] = []): Candidates<T> => ({
     lectures: [],

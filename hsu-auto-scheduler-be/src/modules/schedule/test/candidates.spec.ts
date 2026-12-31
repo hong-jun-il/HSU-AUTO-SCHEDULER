@@ -163,10 +163,10 @@ describe('pickCandidates', () => {
     );
     // 전필, 트랙, 교양, 졸업학점
     expect(picked.goals).toEqual([
-      { credit: 3, major: true },
-      { credit: 9, major: true },
-      { credit: 3, major: false },
-      { credit: 12, major: false },
+      { credit: 3, major: true, required: true },
+      { credit: 9, major: true, required: false },
+      { credit: 3, major: false, required: false },
+      { credit: 12, major: false, required: false },
     ]);
     expect(picked.places.A).toEqual([{ lines: [0], goals: [0, 1, 3] }]);
     expect(picked.places.G).toEqual([{ lines: [2], goals: [2, 3] }]);
@@ -175,7 +175,12 @@ describe('pickCandidates', () => {
     const known = pick([lecture('1', 'A')], {
       shortages: [{ kind: 'MAJOR', credit: 1, track: WEB }],
     });
-    expect(known.goals).toEqual([{ credit: 1, major: true }]);
+    expect(known.goals).toEqual([{ credit: 1, major: true, required: false }]);
+    // 교양필수도 정해진 과목으로만 채운다
+    const fixed = pick([lecture('1', 'A')], {
+      shortages: [{ kind: 'GENERAL_REQUIRED', credit: 3 }],
+    });
+    expect(fixed.goals).toEqual([{ credit: 3, major: false, required: true }]);
   });
 
   it('안 들은 영역의 몫은 채울 수는 있지만 줄었다고 치지 않는다', () => {
