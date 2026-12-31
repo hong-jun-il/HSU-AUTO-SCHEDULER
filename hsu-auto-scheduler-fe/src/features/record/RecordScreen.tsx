@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Button, buttonClass, ConfirmDialog } from "@/components/kit/Dialog";
 import { CheckIcon } from "@/components/kit/icons";
@@ -39,6 +39,8 @@ const COLORS: Record<RequirementLine["key"], [solid: string, soft: string]> = {
 export default function RecordScreen() {
   const router = useRouter();
   const href = useHref();
+  // 막 불러왔으면 다음 할 일인 시간표 짜기로 이끌고, 메인 화면에서 들어왔으면 닫기만 둔다
+  const imported = useSearchParams().has("imported");
   const { record, clearRecord } = useStudentStore();
   const signedIn = useAccount((state) => state.token !== null);
   const [clearing, setClearing] = useState(false);
@@ -48,7 +50,7 @@ export default function RecordScreen() {
   if (!record)
     return (
       <div className="flex min-h-full flex-col lg:gap-[18px]">
-        <PageHead title="이수내역" />
+        <PageHead title="이수내역" closeHref={href("/timetable")} />
         <div className="flex flex-1 flex-col items-center justify-center gap-[18px] bg-white px-[24px] py-[64px] lg:min-h-[420px] lg:flex-none lg:rounded-[20px]">
           <p className="text-[18px] font-extrabold tracking-[-0.02em]">
             아직 불러온 이수내역이 없어요
@@ -59,9 +61,6 @@ export default function RecordScreen() {
           >
             이수내역 불러오기
           </Link>
-          <Link href={href("/timetable")} className={buttonClass("quiet")}>
-            시간표 짜기
-          </Link>
         </div>
       </div>
     );
@@ -71,6 +70,7 @@ export default function RecordScreen() {
     <div className="flex min-h-full flex-col lg:gap-[18px]">
       <PageHead
         title="이수내역"
+        closeHref={imported ? undefined : href("/timetable")}
         right={
           <>
             <Link
@@ -88,12 +88,14 @@ export default function RecordScreen() {
                 지우기
               </Button>
             )}
-            <Link
-              href={href("/timetable")}
-              className={buttonClass("primary", "sm", "max-lg:hidden")}
-            >
-              시간표 짜기
-            </Link>
+            {imported && (
+              <Link
+                href={href("/timetable")}
+                className={buttonClass("primary", "sm", "max-lg:hidden")}
+              >
+                시간표 짜기
+              </Link>
+            )}
           </>
         }
       />
@@ -111,16 +113,23 @@ export default function RecordScreen() {
         </div>
       </section>
       <YearBoard years={years} />
-      {/* 아래에 붙는 막대에 마지막 과목이 가리지 않게 비워 둔다 */}
-      <div className="h-[102px] flex-none lg:hidden" />
-      <div className="border-surface-2 fixed inset-x-0 bottom-0 z-20 flex border-t bg-white px-[16px] pt-[10px] pb-[max(16px,env(safe-area-inset-bottom))] lg:hidden">
-        <Link
-          href={href("/timetable")}
-          className={buttonClass("primary", "lg", "flex-1")}
-        >
-          시간표 짜기
-        </Link>
-      </div>
+      {/* 아래에 막대가 붙으면 마지막 과목이 가리지 않게 더 비워 둔다 */}
+      <div
+        className={cn(
+          "flex-none lg:hidden",
+          imported ? "h-[102px]" : "h-[20px]",
+        )}
+      />
+      {imported && (
+        <div className="border-surface-2 fixed inset-x-0 bottom-0 z-20 flex border-t bg-white px-[16px] pt-[10px] pb-[max(16px,env(safe-area-inset-bottom))] lg:hidden">
+          <Link
+            href={href("/timetable")}
+            className={buttonClass("primary", "lg", "flex-1")}
+          >
+            시간표 짜기
+          </Link>
+        </div>
+      )}
       {account && <AccountDialog onClose={() => setAccount(false)} />}
       {clearing && (
         <ConfirmDialog

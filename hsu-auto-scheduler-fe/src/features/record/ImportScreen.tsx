@@ -64,7 +64,9 @@ export default function ImportScreen() {
 
   const finish = (message: string) => {
     toast(message);
-    router.replace(href("/record"));
+    // 막 불러온 뒤에는 이수내역 화면이 닫기 대신 "시간표 짜기" 단추를 보여준다
+    const to = href("/record");
+    router.replace(`${to}${to.includes("?") ? "&" : "?"}imported=1`);
   };
   const fill = ({ semester, sections, missing }: Enrolment) => {
     saveSections(semester, sections);
