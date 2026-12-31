@@ -17,6 +17,7 @@ import { lecturesQuery, saveSections, useHref } from "../hooks";
 import { useOptions } from "../recommend/options";
 import { Section, semesterName } from "../timetable/lectures";
 import { findEnrolled } from "./enrolled";
+import { hangulToKeys } from "./hangul";
 import { StudentRecord, useStudentStore } from "./record";
 
 const FIELD =
@@ -41,7 +42,7 @@ type Enrolment = {
   lost: number;
 };
 
-/** 종정시 계정으로 이수내역을 한 번 불러온다. 비밀번호는 보내고 나면 화면에서도 지운다. */
+/** 종정시 계정으로 이수내역을 한 번 불러온다. 비밀번호는 불러오고 나면 화면에서도 지운다. 실패하면 고쳐 쓸 수 있게 둔다. */
 export default function ImportScreen() {
   const router = useRouter();
   const href = useHref();
@@ -100,18 +101,18 @@ export default function ImportScreen() {
     if (pending) return;
     setPending(true);
     setError("");
+    const typed = hangulToKeys(password);
+    setPassword(typed);
     try {
-      const result = await api.importRecord(id, password);
-      setPassword("");
+      const result = await api.importRecord(id, typed);
       const saved = await signIn(queryClient, result);
+      setPassword("");
       const next = () => syncTimetable(result.record);
       if (saved.length > 0) setConflict({ saved, next });
       else await next();
     } catch (e) {
       setPending(false);
       setError(e instanceof Error ? e.message : "불러오지 못했어요.");
-    } finally {
-      setPassword("");
     }
   };
 
@@ -162,6 +163,9 @@ export default function ImportScreen() {
                 autoComplete="off"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
+                // 칸에 들어서자마자 치면 입력기가 영문으로 바뀌기 전이라 한글이 들어온다.
+                // 치는 도중에 바꾸면 한글 조합이 깨지므로 칸을 벗어날 때와 보낼 때 바꾼다
+                onBlur={() => setPassword(hangulToKeys)}
                 className={cn(FIELD, "pr-[70px]")}
               />
               <button
