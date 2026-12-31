@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ReactNode } from "react";
+import { cn } from "@/utils/cn";
 import { CloseIcon } from "./icons";
 
 /** 안쪽 화면의 머리: 제목, 오른쪽 단추, 닫기. 휴대폰에서는 위에 붙는 56px 막대다. */
@@ -12,8 +13,8 @@ export default function PageHead({
   title: string;
   /** 휴대폰의 좁은 머리에 쓸 제목 */
   short?: string;
-  /** 여러 단계로 된 화면도 어느 단계에서든 한 번에 이 주소로 나간다 */
-  closeHref: string;
+  /** 여러 단계로 된 화면도 어느 단계에서든 한 번에 이 주소로 나간다. 나가는 단추를 따로 두면 적지 않는다 */
+  closeHref?: string;
   right?: ReactNode;
 }) {
   return (
@@ -29,15 +30,24 @@ export default function PageHead({
         )}
       </h1>
       {right && (
-        <div className="flex flex-none items-center gap-[8px]">{right}</div>
+        <div
+          className={cn(
+            "flex flex-none items-center gap-[8px]",
+            !closeHref && "max-lg:pr-[12px]",
+          )}
+        >
+          {right}
+        </div>
       )}
-      <Link
-        href={closeHref}
-        aria-label="닫기"
-        className="flex size-[44px] flex-none items-center justify-center lg:-mr-[12px]"
-      >
-        <CloseIcon size={22} />
-      </Link>
+      {closeHref && (
+        <Link
+          href={closeHref}
+          aria-label="닫기"
+          className="flex size-[44px] flex-none items-center justify-center lg:-mr-[12px]"
+        >
+          <CloseIcon size={22} />
+        </Link>
+      )}
     </header>
   );
 }
