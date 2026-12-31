@@ -13,6 +13,7 @@ import UntimedRow from "../timetable/components/UntimedRow";
 import WeekGrid, { dotClass } from "../timetable/components/WeekGrid";
 import {
   blocksOf,
+  isUntimed,
   noTimeLabel,
   personalBlocks,
   Section,
@@ -60,9 +61,7 @@ export default function ResultView({
   const sections = shown.selected_courses;
   const parts = useCreditParts(semester, sections);
 
-  const untimed = sections.filter(
-    (section) => section.offline_schedules.length === 0,
-  ).length;
+  const untimed = sections.filter(isUntimed).length;
 
   const move = (by: number) => {
     setRank((rank + by + ranks.length) % ranks.length);
@@ -131,7 +130,7 @@ export default function ResultView({
               }
             />
             {sections.map((section, i) =>
-              section.offline_schedules.length === 0 ? (
+              isUntimed(section) ? (
                 <UntimedRow key={section.id} section={section} tone={i} />
               ) : null,
             )}

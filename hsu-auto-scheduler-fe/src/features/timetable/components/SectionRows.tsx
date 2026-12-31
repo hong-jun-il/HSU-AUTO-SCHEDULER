@@ -5,6 +5,7 @@ import { withGwa } from "@/utils/korean";
 import {
   Busy,
   clashOf,
+  isExam,
   lockedBy,
   noTimeLabel,
   Section,
@@ -55,7 +56,11 @@ export default function SectionRows({
         const { locked, clash } = blockOf(section, busy, mine);
         const off = Boolean(locked || clash);
         const times = sessions(section.offline_schedules);
-        const places = [...new Set(times.map((time) => time.place))];
+        const places = [
+          ...new Set(
+            times.filter((time) => !isExam(time)).map((time) => time.place),
+          ),
+        ];
         return (
           <button
             key={section.id}

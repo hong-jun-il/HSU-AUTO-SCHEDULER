@@ -4,11 +4,13 @@ import { DeliveryMethodEnum } from "@/enums/delivery_method.enum";
 import { RequirementTypeEnum } from "@/enums/requirement_type.enum";
 import { WeekdayEnum } from "@/enums/weekday.enum";
 import {
+  blocksOf,
   busyOf,
   clashOf,
   creditsByType,
   groupCourses,
   inSummer,
+  isUntimed,
   lockedBy,
   Section,
   sessions,
@@ -62,6 +64,34 @@ describe("시간", () => {
     expect(clashOf([time(WeekdayEnum.MON, 9.5, 11)], busy)?.name).toBe(
       "알고리즘",
     );
+  });
+});
+
+describe("온라인 강의의 시험 시간", () => {
+  const exam = { ...time(WeekdayEnum.WED, 10.5, 12), place: "시험시간" };
+  const online = section({ offline_schedules: [exam] });
+
+  it("시간표에 칸으로 그리지 않고 시험이라고 적는다", () => {
+    expect(blocksOf(online, 0)).toEqual([]);
+    expect(isUntimed(online)).toBe(true);
+    expect(timeLine(exam)).toBe("시험 수 10:30~12:00");
+  });
+
+  it("같은 시간의 수업과는 겹친다", () => {
+    const clash = clashOf(
+      [time(WeekdayEnum.WED, 11, 13)],
+      busyOf([online], []),
+    );
+    expect(clash?.id).toBe(online.id);
+  });
+
+  it("이어지는 수업과 한 줄로 붙이지 않는다", () => {
+    const mixed = section({
+      offline_schedules: [exam, time(WeekdayEnum.WED, 12, 13)],
+    });
+    expect(sessions(mixed.offline_schedules)).toHaveLength(2);
+    expect(blocksOf(mixed, 0)).toHaveLength(1);
+    expect(isUntimed(mixed)).toBe(false);
   });
 });
 

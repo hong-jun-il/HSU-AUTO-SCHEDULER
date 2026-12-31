@@ -17,6 +17,7 @@ def make_course(
     requirement_types=("MAJOR_ELECTIVE",),
     delivery_method="FACE_TO_FACE",
     grades=(3,),
+    place="",
 ):
     return CourseSchema(
         id=id,
@@ -31,7 +32,7 @@ def make_course(
         section=section,
         grades=list(grades),
         offline_schedules=[
-            dict(id=f"{id}-{n}", day=day, start_time=start, end_time=end, place="")
+            dict(id=f"{id}-{n}", day=day, start_time=start, end_time=end, place=place)
             for n, (day, start, end) in enumerate(schedules)
         ],
     )
@@ -237,3 +238,48 @@ def test_하루에_6시간_넘게_몰리는_배치보다_하루_더_나가는_�
 
     assert ids_of(result["solutions"][0]) == {"1", "2", "4"}
     assert ids_of(result["solutions"][1]) == {"1", "2", "3"}
+
+
+def make_exam_course(id, code, schedules, **more):
+    return make_course(
+        id, code, schedules, delivery_method="ONLINE", place="시험시간", **more
+    )
+
+
+def test_시험_시간은_학교_가는_날과_공강과_하루_강의수에_넣지_않는다():
+    courses = [
+        make_course("1", "A", [("MON", 9 * HOUR, 12 * HOUR)]),
+        make_exam_course("2", "B", [("MON", 15 * HOUR, 16 * HOUR)]),
+        make_exam_course("3", "C", [("TUE", 15 * HOUR, 16 * HOUR)]),
+    ]
+
+    best = recommend(courses, daily_lecture_limit=1)["solutions"][0]
+
+    assert codes_of(best) == {"A", "B", "C"}
+    assert best.total_course_gap == 0
+    assert "TUE" in best.no_class_days
+    assert "MON" not in best.no_class_days
+
+
+def test_시험_시간과_겹치는_수업은_함께_고르지_않는다():
+    courses = [
+        make_course("1", "A", [("MON", 9 * HOUR, 12 * HOUR)]),
+        make_exam_course("2", "B", [("MON", 11 * HOUR, 12 * HOUR)]),
+        make_exam_course("3", "C", [("MON", 11 * HOUR, 13 * HOUR)]),
+    ]
+
+    for solution in recommend(courses)["solutions"]:
+        assert len(solution.selected_courses) == 1
+
+
+def test_시험_시간과_수업_시간이_같은_분반은_묶지_않는다():
+    time = [("MON", 9 * HOUR, 12 * HOUR)]
+    courses = [
+        make_course("1", "A", time, section="A", delivery_method="ONLINE"),
+        make_exam_course("2", "A", time, section="B"),
+    ]
+
+    solutions = recommend(courses)["solutions"]
+
+    # 매주 나가지 않아도 되는 분반이 먼저다
+    assert [ids_of(solution) for solution in solutions] == [{"2"}, {"1"}]

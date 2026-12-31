@@ -39,6 +39,7 @@ export interface OpenLecture {
     day: WeekdayEnum;
     start_time: number;
     end_time: number;
+    place: string;
   }[];
 }
 
@@ -92,17 +93,23 @@ const UNSUITED = /한국어|길라잡이/;
 
 export const norm = (name: string) => name.replace(/[\s·ㆍ・/]/g, '');
 
+/** 100% 온라인 강의가 모여서 시험만 보는 시간. 학교 자료에 장소 대신 이렇게 적혀 온다 */
+const EXAM_PLACE = '시험시간';
+
+/** 매주 있는 수업이 빼고 싶은 시간과 겹치는지. 시험 시간은 매주 있는 것이 아니라 보지 않는다 */
 const overlaps = (
   lecture: OpenLecture,
   blocked: RecommendDto['blocked'],
 ): boolean =>
-  lecture.offline_schedules.some((time) =>
-    blocked.some(
-      (block) =>
-        block.day === time.day &&
-        time.start_time < block.end_time &&
-        block.start_time < time.end_time,
-    ),
+  lecture.offline_schedules.some(
+    (time) =>
+      time.place !== EXAM_PLACE &&
+      blocked.some(
+        (block) =>
+          block.day === time.day &&
+          time.start_time < block.end_time &&
+          block.start_time < time.end_time,
+      ),
   );
 
 /** 그 학년이 들을 수 있는 과목인지. 들은 과목을 알면 놓친 아래 학년 과목도 넣는다 */

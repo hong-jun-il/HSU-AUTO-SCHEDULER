@@ -28,6 +28,7 @@ import WeekGrid from "./components/WeekGrid";
 import {
   Block,
   blocksOf,
+  isUntimed,
   creditsOf,
   personalBlocks,
   Section,
@@ -72,9 +73,7 @@ export default function TimetableScreen({ semester }: { semester: string }) {
       personalBlocks(personal, () => setEditing(personal)),
     ),
   ];
-  const untimed = sections.filter(
-    (section) => section.offline_schedules.length === 0,
-  );
+  const untimed = sections.filter(isUntimed);
   const sheetOpen = finding && !desktop;
 
   const finder = (

@@ -38,7 +38,9 @@ const lecture = (
   delivery_method: DeliveryMethodEnum.FACE_TO_FACE,
   day_or_night: DayOrNightEnum.DAY,
   remark: null,
-  offline_schedules: [{ day: WeekdayEnum.MON, start_time: 540, end_time: 720 }],
+  offline_schedules: [
+    { day: WeekdayEnum.MON, start_time: 540, end_time: 720, place: '공학관' },
+  ],
   ...more,
 });
 
@@ -241,6 +243,22 @@ describe('pickCandidates', () => {
     expect(codes(lectures, { blocked })).toEqual([]);
     const after = [{ day: WeekdayEnum.MON, start_time: 720, end_time: 780 }];
     expect(codes(lectures, { blocked: after })).toEqual(['BOTH']);
+  });
+
+  it('온라인 강의의 시험 시간은 빼고 싶은 시간과 겹쳐도 넣는다', () => {
+    const time = { day: WeekdayEnum.MON, start_time: 540, end_time: 720 };
+    const online = { delivery_method: DeliveryMethodEnum.ONLINE };
+    const lectures = [
+      lecture('1', 'EXAM', {
+        ...online,
+        offline_schedules: [{ ...time, place: '시험시간' }],
+      }),
+      lecture('2', 'CLASS', {
+        ...online,
+        offline_schedules: [{ ...time, place: '공학관' }],
+      }),
+    ];
+    expect(codes(lectures, { blocked: [time] })).toEqual(['EXAM']);
   });
 
   it('여름에 듣는 상상더학기 분반은 빼고, 같은 과목의 정규 분반은 넣는다', () => {

@@ -1,5 +1,5 @@
 import { cn } from "@/utils/cn";
-import { noTimeLabel, Section } from "../lectures";
+import { noTimeLabel, Section, sessions, timeLine } from "../lectures";
 import { toneClass } from "./WeekGrid";
 
 /** 시간이 없는 강의(온라인 등) 한 줄. 주간표 아래에 둔다. */
@@ -12,6 +12,7 @@ export default function UntimedRow({
   tone: number;
   onClick?: () => void;
 }) {
+  const exams = sessions(section.offline_schedules);
   return (
     <button
       type="button"
@@ -29,6 +30,11 @@ export default function UntimedRow({
       <span className="min-w-0 text-[14px] font-bold break-keep">
         {section.name} {section.section}
       </span>
+      {exams.length > 0 && (
+        <span className="ml-auto flex-none text-[12.5px] font-semibold tabular-nums">
+          {exams.map(timeLine).join(", ")}
+        </span>
+      )}
     </button>
   );
 }

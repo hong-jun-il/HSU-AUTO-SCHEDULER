@@ -98,7 +98,10 @@ def build_model(
     add_daily_lecture_limit_constraint(
         model, is_selected, sessions_by_day, constraints.daily_lecture_limit
     )
-    add_non_overlapping_schedule_constraint(model, is_selected, sessions_by_day)
+    # 시험 시간에도 그 자리에 있어야 하므로, 겹치는지 볼 때는 시험 시간도 함께 본다
+    add_non_overlapping_schedule_constraint(
+        model, is_selected, get_sessions_by_day(courses, with_exams=True)
+    )
 
     return TimetableModel(
         model=model,

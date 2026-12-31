@@ -22,7 +22,12 @@ def group_same_time_sections(
             course.code,
             course.delivery_method,
             frozenset(
-                (offline_schedule.day, offline_schedule.start_time, offline_schedule.end_time)
+                (
+                    offline_schedule.day,
+                    offline_schedule.start_time,
+                    offline_schedule.end_time,
+                    offline_schedule.is_exam,
+                )
                 for offline_schedule in course.offline_schedules
             ),
         )

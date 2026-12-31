@@ -46,9 +46,12 @@ export function clock(minutes: number): string {
   return `${Math.floor(minutes / 60)}:${minute}`;
 }
 
-/** "목 10:30~12:00" */
+/** 매주 있는 수업이 아니라, 100% 온라인 강의가 모여서 시험만 보는 시간인지. 장소 대신 이렇게 적혀 온다 */
+export const isExam = (time: Pick<Time, "place">) => time.place === "시험시간";
+
+/** "목 10:30~12:00", 시험 시간이면 "시험 목 10:30~12:00" */
 export const timeLine = (time: Time) =>
-  `${WeekdayKorMap[time.day]} ${clock(time.start_time)}~${clock(time.end_time)}`;
+  `${isExam(time) ? "시험 " : ""}${WeekdayKorMap[time.day]} ${clock(time.start_time)}~${clock(time.end_time)}`;
 
 /** 요일 순서로 놓고, 같은 날 이어지는 수업은 하나로 붙인다 */
 export function sessions(times: Time[]): Time[] {
@@ -59,7 +62,11 @@ export function sessions(times: Time[]): Time[] {
   const out: Time[] = [];
   for (const time of sorted) {
     const last = out.at(-1);
-    if (last?.day === time.day && time.start_time <= last.end_time)
+    if (
+      last?.day === time.day &&
+      time.start_time <= last.end_time &&
+      isExam(last) === isExam(time)
+    )
       out[out.length - 1] = {
         ...last,
         end_time: Math.max(last.end_time, time.end_time),
@@ -75,6 +82,10 @@ export function sessions(times: Time[]): Time[] {
  */
 export const inSummer = (section: Section): boolean =>
   section.section === "Z" && section.name.includes("상상더학기");
+
+/** 매주 있는 수업 시간이 없어 시간표에 칸으로 그릴 수 없는 분반인지 */
+export const isUntimed = (section: Section) =>
+  section.offline_schedules.every(isExam);
 
 /** 시간이 없는 분반을 부르는 말 */
 export const noTimeLabel = (section: Section) =>
@@ -177,21 +188,24 @@ export type Block = {
   onClick?: () => void;
 };
 
+/** 매주 있는 수업만 그린다. 시험 시간은 UntimedRow에 적는다 */
 export const blocksOf = (
   section: Section,
   tone: number,
   onClick?: () => void,
 ): Block[] =>
-  sessions(section.offline_schedules).map((time) => ({
-    key: `${section.id}-${time.day}-${time.start_time}`,
-    day: WeekdayOrder[time.day] - 1,
-    start: time.start_time,
-    end: time.end_time,
-    title: `${section.name} ${section.section}`,
-    sub: time.place,
-    tone,
-    onClick,
-  }));
+  sessions(section.offline_schedules.filter((time) => !isExam(time))).map(
+    (time) => ({
+      key: `${section.id}-${time.day}-${time.start_time}`,
+      day: WeekdayOrder[time.day] - 1,
+      start: time.start_time,
+      end: time.end_time,
+      title: `${section.name} ${section.section}`,
+      sub: time.place,
+      tone,
+      onClick,
+    }),
+  );
 
 export const personalBlocks = (
   personal: PersonalScheduleType,
