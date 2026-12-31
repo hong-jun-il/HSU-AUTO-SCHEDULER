@@ -21,6 +21,7 @@ services:
       - ./sql/ddl_v2/10_major_course_by_semester.sql:/docker-entrypoint-initdb.d/z10_major_course.sql
       - ./sql/ddl_v2/11_graduation_table.sql:/docker-entrypoint-initdb.d/z11_graduation.sql
       - ./sql/ddl_v2/12_graduation_data.sql:/docker-entrypoint-initdb.d/z12_graduation_data.sql
+      - ./sql/ddl_v2/13_lecture_pick_count_view.sql:/docker-entrypoint-initdb.d/z13_lecture_pick_count.sql
 
       # SQL 파일 접근용
       - ./sql:/sql

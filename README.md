@@ -73,6 +73,7 @@ Velog: https://velog.io/@grt1022rt/hsu-auto-scheduler-prologue
 3. `sql/ddl_v2/10_major_course_by_semester.sql` (이수구분을 학기별로 나눔. 먼저 DB를 백업하세요)
 4. `sql/ddl_v2/11_graduation_table.sql` (졸업요건 표)
 5. `sql/ddl_v2/12_graduation_data.sql` (졸업요건의 첫 값)
+6. `sql/ddl_v2/13_lecture_pick_count_view.sql` (분반마다 담은 사람 수)
 
 ## 🎓 졸업요건 자료 고치기
 

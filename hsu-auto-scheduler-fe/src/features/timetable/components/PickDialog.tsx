@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button, Dialog, DialogTitle } from "@/components/kit/Dialog";
 import openLecturePlan from "@/utils/openLecturePlan";
-import { useLectures, useMyTimetable } from "../../hooks";
+import { useLectures, useMyTimetable, usePickCounts } from "../../hooks";
 import { Profile } from "../../record/record";
 import {
   busyOf,
@@ -30,6 +30,7 @@ export default function PickDialog({
 }) {
   const { sections, personals, setSections } = useMyTimetable(semester);
   const { data } = useLectures(semester, null);
+  const picks = usePickCounts(semester);
   // 강의 목록을 받지 못했으면 지금 담은 분반 한 줄만 보여준다
   const all = data?.filter((item) => item.code === section.code) ?? [];
   const [course] = groupCourses(all.length > 0 ? all : [section], false);
@@ -70,6 +71,7 @@ export default function PickDialog({
             selected={selected}
             busy={busyOf(sections, personals)}
             mine={profile?.day_or_night}
+            picks={picks}
             onSelect={(item) => setSelected(item.id)}
           />
         </div>

@@ -59,6 +59,16 @@ export const useRequirements = (admissionYear: number, tracks: string[]) =>
     staleTime: HOUR,
   });
 
+const NO_PICKS: Record<string, number> = {};
+
+/** 분반마다 담은 사람 수. 받지 못해도 강의를 고를 수 있게 빈 것을 준다 */
+export const usePickCounts = (semester: string) =>
+  useQuery({
+    queryKey: ["pickCounts", semester],
+    queryFn: () => api.pickCounts(semester),
+    staleTime: HOUR / 60,
+  }).data ?? NO_PICKS;
+
 export const lecturesQuery = (semester: string, majorId: string | null) =>
   queryOptions({
     queryKey: ["lectures", semester, majorId],

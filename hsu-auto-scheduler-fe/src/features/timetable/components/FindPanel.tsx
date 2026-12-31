@@ -19,7 +19,12 @@ import useProgressiveList from "@/hooks/common/useProgressiveList";
 import { MajorType } from "@/types/major.type";
 import { cn } from "@/utils/cn";
 import openLecturePlan from "@/utils/openLecturePlan";
-import { useLectures, useMajors, useMyTimetable } from "../../hooks";
+import {
+  useLectures,
+  useMajors,
+  useMyTimetable,
+  usePickCounts,
+} from "../../hooks";
 import { Profile } from "../../record/record";
 import {
   Block,
@@ -103,6 +108,7 @@ export default function FindPanel({
   const [crossing, setCrossing] = useState<Section | null>(null);
 
   const lectures = useLectures(semester, major);
+  const picks = usePickCounts(semester);
   const courses = useMemo(
     () => groupCourses(lectures.data ?? [], major !== null),
     [lectures.data, major],
@@ -302,6 +308,10 @@ export default function FindPanel({
               <CourseRow
                 course={course}
                 added={added?.section}
+                people={course.sections.reduce(
+                  (sum, section) => sum + (picks[section.id] ?? 0),
+                  0,
+                )}
                 open={isOpen}
                 onClick={() => toggle(course)}
               />
@@ -313,6 +323,7 @@ export default function FindPanel({
                     selected={open.id}
                     busy={busy}
                     mine={mine}
+                    picks={picks}
                     onSelect={(section) => {
                       setOpen({ code: course.code, id: section.id });
                       preview(section);
@@ -435,12 +446,15 @@ function Notice({ children }: { children: ReactNode }) {
 function CourseRow({
   course,
   added,
+  people,
   open,
   onClick,
 }: {
   course: Course;
   /** 담은 분반 */
   added: string | undefined;
+  /** 이 과목을 담은 사람 수 */
+  people: number;
   open: boolean;
   onClick: () => void;
 }) {
@@ -455,7 +469,10 @@ function CourseRow({
         <span className="text-[15.5px] leading-[1.25] font-bold break-keep">
           {course.name}
         </span>
-        <span className="text-muted text-[13px]">{courseMeta(course)}</span>
+        <span className="text-muted text-[13px]">
+          {courseMeta(course)}
+          {people > 0 && ` · ${people}명 담음`}
+        </span>
       </span>
       <span
         className={cn(

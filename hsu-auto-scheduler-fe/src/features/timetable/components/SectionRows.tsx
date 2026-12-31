@@ -27,6 +27,7 @@ export default function SectionRows({
   selected,
   busy,
   mine,
+  picks,
   onSelect,
 }: {
   /** 과목 이름 (화면 낭독기용) */
@@ -35,6 +36,8 @@ export default function SectionRows({
   selected: string | null;
   busy: Busy[];
   mine: DayOrNightEnum | undefined;
+  /** 분반 번호마다 담은 사람 수 */
+  picks: Record<string, number>;
   onSelect: (section: Section) => void;
 }) {
   return (
@@ -111,6 +114,11 @@ export default function SectionRows({
                   .join(" · ")}
               </span>
             </span>
+            {picks[section.id] > 0 && (
+              <span className="text-muted flex-none text-[13px] font-semibold tabular-nums">
+                {picks[section.id]}명 담음
+              </span>
+            )}
           </button>
         );
       })}

@@ -40,6 +40,12 @@ export class ScheduleController {
     return { data: await this.curriculumService.of(admissionYear, tracks) };
   }
 
+  // 분반마다 시간표에 담은 사람 수
+  @Get('get-pick-counts')
+  async getPickCounts(@Query('semesterId') semesterId: string) {
+    return { data: await this.scheduleService.getPickCounts(semesterId) };
+  }
+
   // 그 학번과 트랙들의 졸업요건
   @Get('get-requirements')
   async getRequirements(@Query() { admissionYear, tracks }: CurriculumDto) {

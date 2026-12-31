@@ -131,6 +131,11 @@ export const api = {
         ...tracks.map((track) => ["tracks", track]),
       ])}`,
     ),
+  /** 분반 번호마다 시간표에 담은 사람 수. 아무도 담지 않은 분반은 없다 */
+  pickCounts: (semester: string) =>
+    call<Record<string, number>>(
+      `/schedule/get-pick-counts?semesterId=${encodeURIComponent(semester)}`,
+    ),
   /** 한 학기의 분반 전부. majorId를 주면 그 트랙에 열린 것만, 그 트랙에서의 이수구분과 학년으로 준다 */
   lectures: async (semester: string, majorId: string | null) => {
     const { courses } = await call<{ courses: CourseType[] }>(

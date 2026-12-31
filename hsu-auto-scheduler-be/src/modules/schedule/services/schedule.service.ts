@@ -79,6 +79,18 @@ export class ScheduleService {
     };
   }
 
+  /** 그 학기의 분반 번호마다 담은 사람 수. 아무도 담지 않은 분반은 없다 */
+  async getPickCounts(semesterId: string): Promise<Record<string, number>> {
+    const rows: { lecture_id: string; people: string }[] =
+      await this.lectureRepo.query(
+        'SELECT lecture_id, people FROM lecture_pick_count WHERE semester_id = ?',
+        [semesterId],
+      );
+    return Object.fromEntries(
+      rows.map((row) => [String(row.lecture_id), Number(row.people)]),
+    );
+  }
+
   // 학기에 맞는 모든 전공을 가져오는 함수
   async getMajors(semesterId: string) {
     const majors = await this.majorRepo
