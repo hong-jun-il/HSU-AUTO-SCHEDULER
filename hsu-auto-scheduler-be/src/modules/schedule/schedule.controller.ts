@@ -40,6 +40,14 @@ export class ScheduleController {
     return { data: await this.curriculumService.of(admissionYear, tracks) };
   }
 
+  // 그 학번과 트랙들의 졸업요건
+  @Get('get-requirements')
+  async getRequirements(@Query() { admissionYear, tracks }: CurriculumDto) {
+    return {
+      data: await this.curriculumService.requirements(admissionYear, tracks),
+    };
+  }
+
   // 필터가 너무 많으므로 POST로 바꿈
   // currentPage·pagePerLimit 을 빼고 보내면 조건에 맞는 강의를 전부 돌려준다.
   // 둘 다 보내면 예전처럼 그 페이지만 돌려준다(배포 중 이전 프론트 호환용)

@@ -7,6 +7,7 @@ import type { Student } from "./account/account";
 import type { SavedTimetable, TimetableContent } from "./account/merge";
 import { Curriculum } from "./timetable/lectures";
 import { FillKind, StudentRecord } from "./record/record";
+import { Requirements } from "./record/requirements";
 
 type RequestFill = {
   kind: FillKind;
@@ -118,6 +119,14 @@ export const api = {
   curriculum: (admissionYear: number, tracks: string[]) =>
     call<Curriculum>(
       `/schedule/get-curriculum?${new URLSearchParams([
+        ["admissionYear", String(admissionYear)],
+        ...tracks.map((track) => ["tracks", track]),
+      ])}`,
+    ),
+  /** 그 학번과 트랙들의 졸업요건 */
+  requirements: (admissionYear: number, tracks: string[]) =>
+    call<Requirements>(
+      `/schedule/get-requirements?${new URLSearchParams([
         ["admissionYear", String(admissionYear)],
         ...tracks.map((track) => ["tracks", track]),
       ])}`,

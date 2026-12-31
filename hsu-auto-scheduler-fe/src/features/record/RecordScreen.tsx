@@ -12,6 +12,7 @@ import { useAccount } from "../account/account";
 import AccountDialog from "../account/AccountDialog";
 import { useHref } from "../hooks";
 import { RequirementLine, useStudentStore } from "./record";
+import RequirementsDialog from "./RequirementsDialog";
 import YearBoard from "./YearBoard";
 import { byYear } from "./years";
 
@@ -45,6 +46,7 @@ export default function RecordScreen() {
   const signedIn = useAccount((state) => state.token !== null);
   const [clearing, setClearing] = useState(false);
   const [account, setAccount] = useState(false);
+  const [detail, setDetail] = useState(false);
   const years = useMemo(() => byYear(record?.courses ?? []), [record]);
 
   if (!record)
@@ -100,9 +102,19 @@ export default function RecordScreen() {
         }
       />
       <section className="flex-none bg-white px-[20px] pt-[12px] pb-[26px] lg:rounded-[20px] lg:px-[24px] lg:pt-[22px]">
-        <h2 className="text-[17px] font-extrabold tracking-[-0.02em]">
-          졸업요건
-        </h2>
+        <div className="flex items-center justify-between">
+          <h2 className="text-[17px] font-extrabold tracking-[-0.02em]">
+            졸업요건
+            {graduation.in_progress > 0 && (
+              <span className="text-muted ml-[8px] text-[13px] font-semibold tracking-normal">
+                수강 중 {graduation.in_progress}학점 포함
+              </span>
+            )}
+          </h2>
+          <Button tone="soft" size="sm" onClick={() => setDetail(true)}>
+            졸업요건 보기
+          </Button>
+        </div>
         <div className="flex flex-col items-center gap-[24px] pt-[18px] lg:flex-row lg:gap-[44px] lg:pl-[8px]">
           <Donut graduation={graduation} />
           <ul className="flex w-full min-w-0 flex-1 flex-col gap-[16px]">
@@ -129,6 +141,9 @@ export default function RecordScreen() {
             시간표 짜기
           </Link>
         </div>
+      )}
+      {detail && (
+        <RequirementsDialog record={record} onClose={() => setDetail(false)} />
       )}
       {account && <AccountDialog onClose={() => setAccount(false)} />}
       {clearing && (
@@ -158,11 +173,14 @@ function Donut({
 }: {
   graduation: {
     earned: number;
+    in_progress: number;
     required: number;
     remaining: number;
     lines: RequirementLine[];
   };
 }) {
+  // 지금 듣는 과목도 채운 것으로 센다
+  const filled = graduation.earned + graduation.in_progress;
   const total = graduation.lines.reduce((sum, line) => sum + line.required, 0);
   const room = ROUND - GAP * graduation.lines.length;
   const sizes = graduation.lines.map((line) =>
@@ -177,7 +195,7 @@ function Donut({
         fill="none"
         strokeWidth="24"
         role="img"
-        aria-label={`${graduation.required}학점 중 ${graduation.earned}학점을 들었어요`}
+        aria-label={`${graduation.required}학점 중 ${filled}학점을 채웠어요`}
         className="-rotate-90"
       >
         {graduation.lines.map((line, i) => {
@@ -211,7 +229,7 @@ function Donut({
         className="absolute inset-0 flex flex-col items-center justify-center tabular-nums"
       >
         <span className="text-[48px] leading-none font-extrabold tracking-[-0.05em]">
-          {graduation.earned}
+          {filled}
         </span>
         <span className="text-hint pt-[3px] text-[13.5px] font-bold">
           / {graduation.required}학점
@@ -258,12 +276,14 @@ function Meter({ line }: { line: RequirementLine }) {
         )}
       </span>
       <span className="text-hint text-right text-[14px] font-semibold whitespace-nowrap tabular-nums">
-        <b className="text-ink text-[18px] font-extrabold">{line.earned}</b> /{" "}
-        {line.required}
+        <b className="text-ink text-[18px] font-extrabold">
+          {line.earned + line.in_progress}
+        </b>{" "}
+        / {line.required}
       </span>
       <span
         role="img"
-        aria-label={`${line.required}학점 중 ${line.earned}학점${line.in_progress > 0 ? `, 듣고 있는 ${line.in_progress}학점` : ""}`}
+        aria-label={`${line.required}학점 중 ${line.earned + line.in_progress}학점${line.in_progress > 0 ? `, 그중 수강 중 ${line.in_progress}학점` : ""}`}
         className="bg-req-rest relative col-span-2 h-[7px] overflow-hidden rounded-[4px]"
       >
         <span

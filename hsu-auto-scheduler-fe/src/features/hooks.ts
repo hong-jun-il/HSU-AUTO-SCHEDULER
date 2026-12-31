@@ -52,6 +52,13 @@ export const useMajors = (semester: string) =>
     staleTime: HOUR,
   });
 
+export const useRequirements = (admissionYear: number, tracks: string[]) =>
+  useQuery({
+    queryKey: ["requirements", admissionYear, tracks],
+    queryFn: () => api.requirements(admissionYear, tracks),
+    staleTime: HOUR,
+  });
+
 export const lecturesQuery = (semester: string, majorId: string | null) =>
   queryOptions({
     queryKey: ["lectures", semester, majorId],
