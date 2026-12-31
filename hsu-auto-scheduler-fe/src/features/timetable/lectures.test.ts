@@ -16,6 +16,7 @@ import {
   Section,
   sessions,
   timeLine,
+  timeLines,
 } from "./lectures";
 
 const time = (day: WeekdayEnum, start: number, end: number) => ({
@@ -76,6 +77,18 @@ describe("온라인 강의의 시험 시간", () => {
     expect(blocksOf(online, 0)).toEqual([]);
     expect(isUntimed(online)).toBe(true);
     expect(timeLine(exam)).toBe("시험 수 10:30~12:00");
+  });
+
+  it("분반의 시간에는 온라인인 것도 함께 적는다", () => {
+    const delivery_method = DeliveryMethodEnum.ONLINE;
+    expect(timeLines({ ...online, delivery_method })).toEqual([
+      "온라인 · 시험 수 10:30~12:00",
+    ]);
+    expect(timeLines(section({ delivery_method }))).toEqual(["온라인"]);
+    expect(timeLines(section({}))).toEqual(["시간 없음"]);
+    expect(
+      timeLines(section({ offline_schedules: [time(WeekdayEnum.MON, 9, 10)] })),
+    ).toEqual(["월 9:00~10:00"]);
   });
 
   it("같은 시간의 수업과는 겹친다", () => {

@@ -7,10 +7,9 @@ import {
   clashOf,
   crossOf,
   isExam,
-  noTimeLabel,
   Section,
   sessions,
-  timeLine,
+  timeLines,
 } from "../lectures";
 
 /** 시간이 겹쳐 그 분반을 담을 수 없게 하는 것. 같은 과목의 다른 분반은 바꾸면 되므로 세지 않는다 */
@@ -78,13 +77,9 @@ export default function SectionRows({
                 )}
               >
                 <span className="flex flex-col gap-px">
-                  {times.length > 0
-                    ? times.map((time) => (
-                        <span key={`${time.day}-${time.start_time}`}>
-                          {timeLine(time)}
-                        </span>
-                      ))
-                    : noTimeLabel(section)}
+                  {timeLines(section).map((line) => (
+                    <span key={line}>{line}</span>
+                  ))}
                 </span>
                 {cross && (
                   <span className="bg-muted flex-none rounded-[5px] px-[5px] py-[2px] text-[11px] text-white">

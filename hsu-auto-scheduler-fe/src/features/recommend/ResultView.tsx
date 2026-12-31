@@ -14,11 +14,9 @@ import WeekGrid, { dotClass } from "../timetable/components/WeekGrid";
 import {
   blocksOf,
   isUntimed,
-  noTimeLabel,
   personalBlocks,
   Section,
-  sessions,
-  timeLine,
+  timeLines,
 } from "../timetable/lectures";
 
 /** 데스크톱에서 표 바깥에 있는 것들의 높이(px): 위아래 여백, 머리, 순위 줄, 카드의 여백, 요일 줄 */
@@ -147,7 +145,6 @@ export default function ResultView({
             <ul>
               {sections.map((section, i) => {
                 const same = shown.same_time_sections[section.id] ?? [];
-                const times = sessions(section.offline_schedules);
                 return (
                   <li
                     key={section.id}
@@ -165,13 +162,9 @@ export default function ResultView({
                         {section.name} {section.section}
                       </span>
                       <span className="text-muted flex flex-col gap-[3px] text-[13px] font-medium tabular-nums">
-                        {times.length > 0
-                          ? times.map((time) => (
-                              <span key={`${time.day}-${time.start_time}`}>
-                                {timeLine(time)}
-                              </span>
-                            ))
-                          : noTimeLabel(section)}
+                        {timeLines(section).map((line) => (
+                          <span key={line}>{line}</span>
+                        ))}
                         {same.length > 0 && (
                           <span className="text-hint">
                             같은 시간{" "}

@@ -93,6 +93,14 @@ export const noTimeLabel = (section: Section) =>
     ? "온라인"
     : "시간 없음";
 
+/** 분반의 시간을 한 줄씩 적은 것. 시험 시간만 있으면 "온라인 · 시험 수 10:30~12:00" */
+export function timeLines(section: Section): string[] {
+  const lines = sessions(section.offline_schedules).map(timeLine);
+  return isUntimed(section)
+    ? [[noTimeLabel(section), ...lines].join(" · ")]
+    : lines;
+}
+
 const overlaps = (a: Time, b: Time) =>
   a.day === b.day && a.start_time < b.end_time && b.start_time < a.end_time;
 
