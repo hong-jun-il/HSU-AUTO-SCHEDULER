@@ -28,6 +28,7 @@ import {
   busyOf,
   Course,
   courseMeta,
+  crossOf,
   findMajors,
   groupCourses,
   normalize,
@@ -35,14 +36,15 @@ import {
   Section,
   WEEKDAYS,
 } from "../lectures";
-import SectionRows, { blockOf } from "./SectionRows";
+import CrossDialog from "./CrossDialog";
+import SectionRows, { blockedBy } from "./SectionRows";
 
 type Menu = "major" | "grade" | "type" | "day";
 const GRADES = [1, 2, 3, 4];
 /** 일요일에는 수업이 없다 */
 const CLASS_DAYS = WEEKDAYS.filter((day) => day !== WeekdayEnum.SUN);
 
-/** 펼쳤을 때 먼저 골라 둘 분반: 담은 분반, 없으면 고를 수 있는 첫 분반 */
+/** 펼쳤을 때 먼저 골라 둘 분반: 담은 분반, 없으면 내 과정에서 겹치지 않는 첫 분반 */
 const firstPick = (
   course: Course,
   added: Section | undefined,
@@ -50,10 +52,9 @@ const firstPick = (
   mine: Profile["day_or_night"] | undefined,
 ) =>
   added ??
-  course.sections.find((section) => {
-    const { locked, clash } = blockOf(section, busy, mine);
-    return !locked && !clash;
-  }) ??
+  course.sections.find(
+    (section) => !crossOf(section, mine) && !blockedBy(section, busy),
+  ) ??
   null;
 
 /**
@@ -97,6 +98,9 @@ export default function FindPanel({
   const [open, setOpen] = useState<{ code: string; id: string | null } | null>(
     null,
   );
+
+  /** 담기 전에 교차 수강 조건을 알리고 있는, 주야가 다른 분반 */
+  const [crossing, setCrossing] = useState<Section | null>(null);
 
   const lectures = useLectures(semester, major);
   const courses = useMemo(
@@ -332,7 +336,11 @@ export default function FindPanel({
                       <Button
                         size="sm"
                         disabled={!pick}
-                        onClick={() => pick && add(pick)}
+                        onClick={() => {
+                          if (!pick) return;
+                          if (crossOf(pick, mine)) setCrossing(pick);
+                          else add(pick);
+                        }}
                       >
                         {added && pick
                           ? `${pick.section}분반으로 바꾸기`
@@ -401,6 +409,16 @@ export default function FindPanel({
             {menu === "day" && <DayMenu value={days} onToggle={toggleDay} />}
           </div>
         </>
+      )}
+      {crossing && (
+        <CrossDialog
+          course={crossOf(crossing, mine)!}
+          onConfirm={() => {
+            add(crossing);
+            setCrossing(null);
+          }}
+          onClose={() => setCrossing(null)}
+        />
       )}
     </div>
   );

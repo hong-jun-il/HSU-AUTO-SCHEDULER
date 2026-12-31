@@ -120,8 +120,8 @@ export const busyOf = (
   })),
 ];
 
-/** 내 과정과 주야가 달라 신청할 수 없는 분반이면 그 분반의 과정. 내 과정을 모르면 막지 않는다 */
-export function lockedBy(
+/** 내 과정과 주야가 다른 분반이면 그 분반의 과정. 담을 수는 있지만 신청할 때 조건이 있다. 내 과정을 모르면 null */
+export function crossOf(
   section: Section,
   mine: DayOrNightEnum | undefined,
 ): "주간" | "야간" | null {

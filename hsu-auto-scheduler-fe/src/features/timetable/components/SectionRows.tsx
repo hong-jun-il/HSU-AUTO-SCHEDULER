@@ -5,30 +5,22 @@ import { withGwa } from "@/utils/korean";
 import {
   Busy,
   clashOf,
+  crossOf,
   isExam,
-  lockedBy,
   noTimeLabel,
   Section,
   sessions,
   timeLine,
 } from "../lectures";
 
-/** 그 분반을 담을 수 없게 하는 것. 같은 과목의 다른 분반은 바꾸면 되므로 세지 않는다 */
-export function blockOf(
-  section: Section,
-  busy: Busy[],
-  mine: DayOrNightEnum | undefined,
-): { locked: "주간" | "야간" | null; clash: Busy | undefined } {
-  return {
-    locked: lockedBy(section, mine),
-    clash: clashOf(
-      section.offline_schedules,
-      busy.filter((item) => item.code !== section.code),
-    ),
-  };
-}
+/** 시간이 겹쳐 그 분반을 담을 수 없게 하는 것. 같은 과목의 다른 분반은 바꾸면 되므로 세지 않는다 */
+export const blockedBy = (section: Section, busy: Busy[]): Busy | undefined =>
+  clashOf(
+    section.offline_schedules,
+    busy.filter((item) => item.code !== section.code),
+  );
 
-/** 한 과목의 분반을 고르는 줄들. 겹치거나 주야가 다른 분반은 보이되 고를 수 없다. */
+/** 한 과목의 분반을 고르는 줄들. 겹치는 분반은 보이되 고를 수 없다. 주야가 다른 분반은 표시만 한다. */
 export default function SectionRows({
   name,
   sections,
@@ -53,8 +45,8 @@ export default function SectionRows({
     >
       {sections.map((section) => {
         const on = section.id === selected;
-        const { locked, clash } = blockOf(section, busy, mine);
-        const off = Boolean(locked || clash);
+        const clash = blockedBy(section, busy);
+        const cross = crossOf(section, mine);
         const times = sessions(section.offline_schedules);
         const places = [
           ...new Set(
@@ -67,11 +59,11 @@ export default function SectionRows({
             type="button"
             role="radio"
             aria-checked={on}
-            aria-disabled={off}
-            onClick={() => !off && onSelect(section)}
+            aria-disabled={Boolean(clash)}
+            onClick={() => !clash && onSelect(section)}
             className={cn(
               "flex min-h-[54px] w-full items-center gap-[12px] rounded-[12px] px-[12px] py-[7px] text-left transition-colors duration-200",
-              on ? "bg-primary-soft" : !off && "hover:bg-surface",
+              on ? "bg-primary-soft" : !clash && "hover:bg-surface",
             )}
           >
             <Radio on={on} />
@@ -79,7 +71,7 @@ export default function SectionRows({
               <span
                 className={cn(
                   "flex items-center gap-[6px] text-[14.5px] font-bold tabular-nums",
-                  on ? "text-primary-deep" : off && "text-muted",
+                  on ? "text-primary-deep" : clash && "text-muted",
                 )}
               >
                 <span className="flex flex-col gap-px">
@@ -91,16 +83,16 @@ export default function SectionRows({
                       ))
                     : noTimeLabel(section)}
                 </span>
-                {locked && (
+                {cross && (
                   <span className="bg-muted flex-none rounded-[5px] px-[5px] py-[2px] text-[11px] text-white">
-                    {locked}
+                    {cross}
                   </span>
                 )}
               </span>
               <span
                 className={cn(
                   "text-[13px] leading-[1.3] break-keep",
-                  clash && !locked
+                  clash
                     ? "text-danger"
                     : on
                       ? "text-primary-strong"
@@ -110,7 +102,7 @@ export default function SectionRows({
                 {[
                   section.section,
                   section.professors,
-                  clash && !locked
+                  clash
                     ? `${withGwa(clash.name)} 겹쳐요`
                     : places.filter(Boolean).join(", "),
                   section.remark,

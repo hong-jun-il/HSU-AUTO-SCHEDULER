@@ -11,7 +11,7 @@ import {
   groupCourses,
   inSummer,
   isUntimed,
-  lockedBy,
+  crossOf,
   onDays,
   Section,
   sessions,
@@ -158,13 +158,13 @@ describe("학점", () => {
 });
 
 describe("분반", () => {
-  it("주야가 다르면 잠그고, 합반이나 과정을 모를 때는 잠그지 않는다", () => {
+  it("주야가 다르면 교차라고 알리고, 합반이나 과정을 모를 때는 알리지 않는다", () => {
     const night = section({ day_or_night: DayOrNightEnum.NIGHT });
     const both = section({ day_or_night: DayOrNightEnum.BOTH });
-    expect(lockedBy(night, DayOrNightEnum.DAY)).toBe("야간");
-    expect(lockedBy(section({}), DayOrNightEnum.NIGHT)).toBe("주간");
-    expect(lockedBy(both, DayOrNightEnum.DAY)).toBeNull();
-    expect(lockedBy(night, undefined)).toBeNull();
+    expect(crossOf(night, DayOrNightEnum.DAY)).toBe("야간");
+    expect(crossOf(section({}), DayOrNightEnum.NIGHT)).toBe("주간");
+    expect(crossOf(both, DayOrNightEnum.DAY)).toBeNull();
+    expect(crossOf(night, undefined)).toBeNull();
   });
 
   it("상상더학기는 이름과 Z분반을 함께 보고 가린다", () => {
